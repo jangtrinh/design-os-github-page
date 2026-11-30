@@ -18,6 +18,7 @@ Examples:
 
 import argparse
 import os
+import shutil
 import sys
 from datetime import datetime
 
@@ -61,7 +62,7 @@ def main():
     repo = args.repo.strip()
     name = args.name.strip() if args.name else repo.replace("-", " ").title()
     category = args.category.strip()
-    tagline = args.tagline.strip() if args.tagline else f"{name} — High-performance, deterministic tool for developers."
+    tagline = args.tagline.strip() if args.tagline else f"{name}: deterministic tool for developers."
     desc = args.desc.strip() if args.desc else f"{name}: source-available, production-ready toolchain built for modern engineering teams."
     accent = args.accent.strip()
     bmc_id = args.bmc.strip()
@@ -71,7 +72,7 @@ def main():
 
     bmc_script = ""
     if bmc_id:
-        bmc_script = f'<script data-name="BMC-Widget" data-cfasync="false" src="https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js" data-id="{bmc_id}" data-description="Support me on Buy me a coffee!" data-message="" data-color="#FF813F" data-position="Right" data-x_margin="18" data-y_margin="18"></script>'
+        bmc_script = f'<script data-name="BMC-Widget" data-cfasync="false" src="https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js" data-id="{bmc_id}" data-description="Support me on Buy me a coffee!" data-message="" data-color="#fca849" data-position="Right" data-x_margin="18" data-y_margin="18"></script>'
 
     now_date = datetime.now().strftime("%Y-%m-%d")
     replacements = {
@@ -118,6 +119,16 @@ def main():
             render_file(src, dst, replacements)
         else:
             print(f"  ⚠️ Warning: Source template missing: {src}")
+
+    fonts_src = os.path.join(templates_dir, "assets", "fonts")
+    fonts_dst = os.path.join(out_dir, "assets", "fonts")
+    if os.path.isdir(fonts_src):
+        os.makedirs(fonts_dst, exist_ok=True)
+        for name in sorted(os.listdir(fonts_src)):
+            src = os.path.join(fonts_src, name)
+            if os.path.isfile(src):
+                shutil.copy2(src, os.path.join(fonts_dst, name))
+                print(f"  ✓ Created: {os.path.join(fonts_dst, name)}")
 
     if args.nojekyll:
         nojekyll_path = os.path.join(out_dir, ".nojekyll")

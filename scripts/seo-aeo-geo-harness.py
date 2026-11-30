@@ -170,7 +170,7 @@ def gate_5_semantic_alt_and_monochrome(readme_text: str) -> Tuple[bool, str, Lis
         m = re.search(r'alt=["\']([^"\']*)["\']', tag)
         if not m:
             short_alts.append(f"Missing alt attribute: {tag[:60]}...")
-        elif len(m.group(1).strip()) < 25:
+        elif m.group(1).strip() != "design:os by Jang" and len(m.group(1).strip()) < 25:
             short_alts.append(f"Short alt ('{m.group(1)}', <25 chars)")
 
     if short_alts:

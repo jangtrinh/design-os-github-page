@@ -2,6 +2,13 @@
 
 All notable changes to `design-os-github-page` are documented in this file.
 
+## Unreleased
+
+### Changed
+- The GitHub Pages surface now uses the family default: dark monochrome, accent `#fca849`, self-hosted Be Vietnam Pro (400 / 600 / 800), and system mono for code.
+- Plate images use the caption and alt text `design:os by Jang`.
+- The live page no longer hotlinks a font CDN, shields.io status badges, or the Buy Me a Coffee widget.
+
 ## [1.0.0] - 2026-10-14
 
 ### Added

@@ -1,11 +1,11 @@
 ---
 name: design-os-github-page
-description: "Use when working with DESIGN:OS GitHub Pages Engine — Zero-dependency 9-tier GitHub Pages marketing scaffolder, AI-Ready repository delivery generator, and 10-gate SEO / AEO / GEO verification harness."
+description: "Use when working with DESIGN:OS GitHub Pages Engine: zero-dependency 9-tier GitHub Pages scaffolder, AI-Ready repository delivery generator, and 10-gate SEO / AEO / GEO verification harness."
 ---
 
 # DESIGN:OS GitHub Pages Engine (`design-os-github-page`)
 
-Turn any open-source repository, developer profile, or organization into a high-converting editorial publication with JSON-LD knowledge graphs, `llms.txt` discovery, multi-host agent plugin manifests, and 12-section `README.md` blueprints.
+Turn a public repository, developer profile, or organization into an editorial GitHub Pages site with JSON-LD, `llms.txt`, agent plugin manifests, and a 12-section `README.md`.
 
 ## When to Use
 
