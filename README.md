@@ -1,11 +1,11 @@
 # DESIGN:OS GitHub Pages & README Engine (`design-os-github-page`)
 
-**Zero-dependency 9-tier GitHub Pages marketing scaffolder, AI-Ready repository delivery generator, and 10-gate SEO / AEO / GEO verification harness.**
+**Zero-dependency 9-tier GitHub Pages scaffolder, AI-Ready repository delivery generator, and 10-gate SEO / AEO / GEO verification harness.**
 
-Turn any open-source repository, developer profile, or organization into a high-converting editorial publication with JSON-LD knowledge graphs, `llms.txt` discovery, multi-host agent plugin manifests, and 12-section `README.md` blueprints.
+Turn a public repository, developer profile, or organization into an editorial GitHub Pages site with JSON-LD, `llms.txt`, agent plugin manifests, and a 12-section `README.md`.
 
 <p align="center">
-  <img src="docs/images/cover.png" alt="DESIGN:OS GitHub Pages Engine — 2:1 Axonometric Technical Architecture" width="840">
+  <img src="docs/images/cover.png" alt="design:os by Jang" width="840">
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@ Turn any open-source repository, developer profile, or organization into a high-
   <img src="https://img.shields.io/badge/Claude_Code_%C2%B7_Codex_%C2%B7_Gemini_%C2%B7_Antigravity-skill-202020?style=flat-square&labelColor=202020&color=444444" alt="Compatible agents">
   <a href="commands/doctor.md"><img src="https://img.shields.io/badge/diagnostics-%2Fdoctor-202020?style=flat-square&labelColor=202020&color=444444" alt="Doctor command"></a>
   <a href="https://jangtrinh.github.io/design-os-github-page/"><img src="https://img.shields.io/badge/live_docs-GitHub_Pages-202020?style=flat-square&labelColor=202020&color=444444" alt="Live GitHub Pages"></a>
-  <a href="https://buymeacoffee.com/jangtrinh"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=flat-square&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee"></a>
+  <a href="https://buymeacoffee.com/jangtrinh"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-202020?style=flat-square&labelColor=202020&color=444444" alt="Buy Me a Coffee"></a>
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@ Turn any open-source repository, developer profile, or organization into a high-
 
 ## Why this exists
 
-Most open-source repositories ship with a barebones README, broken badges, zero AI agent plugin manifests, and no structured metadata for search or LLM answer engines. **`design-os-github-page`** codifies both the 9-tier GitHub Pages marketing site and the 5-layer AI-Ready repository delivery standard.
+Most public repositories ship with a bare README, broken badges, no agent plugin manifests, and no structured metadata for search or answer engines. **`design-os-github-page`** codifies both the 9-tier GitHub Pages site and the 5-layer AI-Ready repository delivery standard.
 
 | Dimension | Generic AI / Manual Workflow | DESIGN:OS GitHub Pages Engine (`DESIGN:OS`) |
 | :--- | :--- | :--- |
@@ -32,7 +32,7 @@ Most open-source repositories ship with a barebones README, broken badges, zero 
 | **README Architecture** | Unstructured wall of text or generic boilerplate | 12-Section Editorial Blueprint with jump nav, comparison table, and `What loads when` |
 | **Search & AI Discovery** | Invisible to ChatGPT Search, Perplexity, and Claude web grounding | 10-gate SEO / AEO / GEO harness (`JSON-LD @graph`, `FAQPage`, `llms.txt`, `sitemap.xml`) |
 | **Build Dependencies** | Heavy Node/React static-site generators that rot in 6 months | Zero-dependency HTML/CSS + Python stdlib generators that run anywhere in <1s |
-| **Privacy & Telemetry** | Opaque cloud telemetry or unverified third-party APIs | **Zero telemetry** — 100% local execution ([`PRIVACY.md`](PRIVACY.md) audited) |
+| **Privacy & Telemetry** | Opaque cloud telemetry or unverified third-party APIs | **Zero telemetry.** 100% local execution ([`PRIVACY.md`](PRIVACY.md) audited) |
 
 ---
 
@@ -50,7 +50,7 @@ Most open-source repositories ship with a barebones README, broken badges, zero 
 **Or from your terminal (Codex, Gemini CLI, Antigravity, OpenCode, or standalone CLI):**
 
 ```bash
-git clone https://github.com/jangtrinh/design-os-github-page.git
+git clone https://github.com/jangtrinh/design-os-github-page
 cd design-os-github-page
 python3 scripts/verify-repo-delivery.py . && python3 scripts/seo-aeo-geo-harness.py
 ```
@@ -78,7 +78,6 @@ python3 scripts/self_check.py
 Every deliverable produced by `design-os-github-page` is backed by a deterministic verification gate rather than freehand AI guesswork.
 
 <p align="center">
-  <img src="docs/images/cover.png" alt="DESIGN:OS GitHub Pages Engine Output Specimen" width="840"><br>
   <sub>Prompt: <code>"Scaffold a 9-tier editorial GitHub Pages site in docs/ with JSON-LD SoftwareSourceCode + FAQPage schemas and llms.txt."</code></sub>
 </p>
 
@@ -108,7 +107,7 @@ Run these two commands inside Claude Code:
 Install to your personal Codex skills directory:
 
 ```bash
-git clone https://github.com/jangtrinh/design-os-github-page.git /tmp/design-os-github-page
+git clone https://github.com/jangtrinh/design-os-github-page /tmp/design-os-github-page
 mkdir -p ~/.codex/skills/design-os-github-page ~/.codex/prompts
 cp -R /tmp/design-os-github-page/skills/design-os-github-page/* ~/.codex/skills/design-os-github-page/
 cp /tmp/design-os-github-page/prompts/doctor.md ~/.codex/prompts/design-os-github-page-doctor.md
@@ -118,7 +117,7 @@ rm -rf /tmp/design-os-github-page
 ### Gemini CLI & Google Antigravity
 
 ```bash
-git clone https://github.com/jangtrinh/design-os-github-page.git /tmp/design-os-github-page
+git clone https://github.com/jangtrinh/design-os-github-page /tmp/design-os-github-page
 mkdir -p ~/.gemini/skills/design-os-github-page
 cp -R /tmp/design-os-github-page/skills/design-os-github-page/* ~/.gemini/skills/design-os-github-page/
 rm -rf /tmp/design-os-github-page
@@ -127,7 +126,7 @@ rm -rf /tmp/design-os-github-page
 ### OpenCode, Cursor, Windsurf & Other Agent Harnesses
 
 ```bash
-git clone https://github.com/jangtrinh/design-os-github-page.git /tmp/design-os-github-page
+git clone https://github.com/jangtrinh/design-os-github-page /tmp/design-os-github-page
 mkdir -p ~/.agents/skills/design-os-github-page
 cp -R /tmp/design-os-github-page/skills/design-os-github-page/* ~/.agents/skills/design-os-github-page/
 rm -rf /tmp/design-os-github-page
@@ -190,11 +189,11 @@ Once installed, `skills/design-os-github-page/SKILL.md` activates automatically 
 
 ## How it works
 
-1. **Intent Routing** — Your AI agent matches your request against `skills/design-os-github-page/SKILL.md` frontmatter triggers.
-2. **Progressive Context Loading** — Only the entry-point `SKILL.md` router loads initially; detailed recipes and scripts load on demand.
-3. **Deterministic Execution** — Domain scripts and contracts execute locally with reproducible inputs and outputs.
-4. **Gate Verification** — `scripts/self_check.py` and domain verifiers (`python3 scripts/verify-repo-delivery.py . && python3 scripts/seo-aeo-geo-harness.py`) validate the artifact before completion.
-5. **Zero-Telemetry Delivery** — Verified files are written directly to your workspace with zero external network calls.
+1. **Intent Routing.** Your AI agent matches your request against `skills/design-os-github-page/SKILL.md` frontmatter triggers.
+2. **Progressive Context Loading.** Only the entry-point `SKILL.md` router loads initially. Detailed recipes and scripts load on demand.
+3. **Deterministic Execution.** Domain scripts and contracts execute locally with reproducible inputs and outputs.
+4. **Gate Verification.** `scripts/self_check.py` and domain verifiers (`python3 scripts/verify-repo-delivery.py . && python3 scripts/seo-aeo-geo-harness.py`) validate the artifact before completion.
+5. **Zero-Telemetry Delivery.** Verified files are written directly to your workspace with zero external network calls.
 
 ```text
 User Prompt / CLI Invocation
@@ -224,7 +223,7 @@ User Prompt / CLI Invocation
 
 | File | Loaded when |
 | :--- | :--- |
-| `skills/design-os-github-page/SKILL.md` | Always (~100–150 lines) — routing rules, triggers, and execution workflow |
+| `skills/design-os-github-page/SKILL.md` | Always (about 100 to 150 lines). Routing rules, triggers, and execution workflow |
 | `docs/cookbook.md` | When selecting multi-step prompt recipes or domain patterns |
 | `commands/doctor.md` / `prompts/doctor.md` | Only when running `/doctor` diagnostics |
 | `llms.txt` | When indexed by AI answer engines, RAG pipelines, or repo crawlers |
@@ -314,13 +313,29 @@ Built by [Jang Trịnh](https://www.jang.work/?utm_source=github&utm_medium=read
 
 ---
 
+## Frequently asked questions
+
+**What is design:os GitHub Pages?**
+
+A template and a Python scaffolder for a repository page. It writes nine layout tiers, a sitemap, llms.txt, and a Schema.org FAQ as static HTML.
+
+**Does it send telemetry or require cloud services?**
+
+No. The scripts run on your machine. They do not send telemetry. See [`PRIVACY.md`](PRIVACY.md).
+
+**What license is it released under?**
+
+[FREE + source-available (PolyForm Shield)](LICENSE).
+
+---
+
 ## Contributing, Governance & License
 
 - **Contributing**: See [`CONTRIBUTING.md`](CONTRIBUTING.md) for pull request guidelines and verification gates (`python3 scripts/self_check.py`).
 - **Code of Conduct**: Governed by [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
-- **Security & Privacy**: Zero telemetry — see [`SECURITY.md`](SECURITY.md) and [`PRIVACY.md`](PRIVACY.md).
+- **Security & Privacy**: Zero telemetry. See [`SECURITY.md`](SECURITY.md) and [`PRIVACY.md`](PRIVACY.md).
 - **Changelog & LLM Index**: Track releases in [`CHANGELOG.md`](CHANGELOG.md) and machine-readable index in [`llms.txt`](llms.txt).
-- **License**: [PolyForm Shield 1.0.0](LICENSE) © [Jang Trinh](https://github.com/jangtrinh). Free to use and modify, including for paid client work; you may not resell it or build a competing product from it.
+- **License**: [FREE + source-available (PolyForm Shield)](LICENSE) © [Jang Trinh](https://github.com/jangtrinh).
 
 ---
 
@@ -328,6 +343,6 @@ If `design-os-github-page` saves you time, a star on GitHub helps other engineer
 
 <p align="left">
   <a href="https://buymeacoffee.com/jangtrinh">
-    <img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee">
+    <img src="https://img.shields.io/badge/Buy_Me_a_Coffee-202020?style=flat-square&labelColor=202020&color=444444" alt="Buy Me a Coffee">
   </a>
 </p>

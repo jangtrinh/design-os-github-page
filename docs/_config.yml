@@ -4,7 +4,7 @@
 # jekyll-seo-tag emits <title>, <meta name="description">, Open Graph and JSON-LD;
 # jekyll-sitemap emits sitemap.xml for Google Search Console.
 title: design-os-github-page
-description: Universal zero-dependency GitHub Pages template, CLI scaffolder, and 9-tier layout engine with built-in SEO, XML Sitemap, llms.txt (GEO), and Schema.org FAQPage (AEO).
+description: A zero-dependency GitHub Pages template and Python scaffolder. Nine layout tiers, a sitemap, llms.txt, and a Schema.org FAQ. It runs locally.
 url: https://jangtrinh.github.io
 baseurl: /design-os-github-page
 lang: en
@@ -15,11 +15,12 @@ wordmark_url: https://jangtrinh.github.io/design-os/
 eyebrow: DESIGN:OS Toolchain          # short product family label, e.g. design:os
 logo: /images/cover.png          # a real capture under docs/images/
 nav:                        # one entry per Markdown page under docs/, in reading order
-  - { title: Deep dive, url: /deep-dive.html }
+  - { title: Cookbook, url: /cookbook.html }
 footer:
   - { title: GitHub, url: https://github.com/jangtrinh/design-os-github-page }
-  - { title: PolyForm Shield 1.0.0, url: https://github.com/jangtrinh/design-os-github-page/blob/main/LICENSE }
+  - { title: License, url: https://github.com/jangtrinh/design-os-github-page/blob/main/LICENSE }
   - { title: jang.work, url: "https://www.jang.work/?utm_source=github&utm_medium=pages&utm_campaign=design-os-github-page" }
+  - { title: Buy me a coffee, url: https://buymeacoffee.com/jangtrinh }
 plugins:
   - jekyll-seo-tag
   - jekyll-sitemap

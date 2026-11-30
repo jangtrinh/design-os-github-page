@@ -2,7 +2,7 @@
 
 > Universal zero-dependency GitHub Pages template, CLI scaffolder, and 9-tier layout engine with built-in SEO, XML Sitemap, llms.txt (GEO), and Schema.org FAQPage (AEO).
 
-Author-grade GitHub Pages marketing & documentation engine for builders and AI coding agents.
+A zero-dependency GitHub Pages template and Python scaffolder. Nine layout tiers, a sitemap, llms.txt, and a Schema.org FAQ. It runs locally.
 
 ## Documentation
 
