@@ -10,6 +10,7 @@ All notable changes to `design-os-github-page` are documented in this file.
 - The live page no longer hotlinks a font CDN, shields.io status badges, or the Buy Me a Coffee widget.
 - Mobile nav is one scrolling row. Spec tables stack on narrow screens. The "why" heading describes this engine on its own terms.
 - The FAQ asks when the engine fits. The mobile nav shows that the link row scrolls. Spec copy only names what the page contains.
+- In the dark scheme the line plates read as light drawings on the page. Public copy says FREE and does not name a licence.
 
 ## [1.0.0] - 2026-10-14
 

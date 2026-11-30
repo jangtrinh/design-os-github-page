@@ -270,3 +270,15 @@ ol.steps .ds-code{margin-top:8px}
 .carousel-count a{display:inline-flex;align-items:center;min-height:44px;padding-inline:4px;color:var(--c-text-2)}
 .track:focus-visible{outline:2px solid var(--c-text);outline-offset:3px}
 @media(prefers-reduced-motion:no-preference){.track{scroll-behavior:smooth}}
+@media (prefers-color-scheme:dark){
+  .plate,.slide,.capture-stage,.ds-card-stage{background:transparent;border-color:transparent}
+  .plate img,.slide img,.capture-stage img,.ds-card-stage img{
+    background:transparent;
+    filter:invert(1) hue-rotate(180deg);
+    mix-blend-mode:screen;
+  }
+  .plate figcaption,.case-plate-caption,.case-plate-caption p,.case-plate-caption cite{
+    color:var(--c-text-3);
+    background:transparent;
+  }
+}

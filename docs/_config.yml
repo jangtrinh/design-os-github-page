@@ -18,7 +18,7 @@ nav:                        # one entry per Markdown page under docs/, in readin
   - { title: Cookbook, url: /cookbook.html }
 footer:
   - { title: GitHub, url: https://github.com/jangtrinh/design-os-github-page }
-  - { title: PolyForm Shield 1.0.0, url: https://github.com/jangtrinh/design-os-github-page/blob/main/LICENSE }
+  - { title: License, url: https://github.com/jangtrinh/design-os-github-page/blob/main/LICENSE }
   - { title: jang.work, url: "https://www.jang.work/?utm_source=github&utm_medium=pages&utm_campaign=design-os-github-page" }
   - { title: Buy me a coffee, url: https://buymeacoffee.com/jangtrinh }
 plugins:
