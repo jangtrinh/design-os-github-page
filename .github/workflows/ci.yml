@@ -19,11 +19,12 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Verify HTML5 Tag Balance
+      - name: Verify HTML tag balance
         run: |
           python3 -c "
           from html.parser import HTMLParser
-          import sys, glob
+          from pathlib import Path
+          import sys
 
           class TagChecker(HTMLParser):
               def __init__(self):
@@ -41,14 +42,54 @@ jobs:
                   if last_tag != tag:
                       self.errors.append(f'Mismatched tag: expected </{last_tag}> (opened line {pos[0]}), found </{tag}> at line {self.getpos()[0]}')
 
-          for target in ['docs/index.html', 'templates/index.html']:
-              with open(target, 'r', encoding='utf-8') as f:
-                  content = f.read().split('---', 2)[-1]
+          def document_body(text):
+              if text.startswith('---'):
+                  parts = text.split('---', 2)
+                  if len(parts) == 3:
+                      return parts[2]
+              return text
+
+          targets = sorted(str(p) for p in Path('docs').rglob('*.html'))
+          extra = Path('templates/index.html')
+          if extra.is_file() and str(extra) not in targets:
+              targets.append(str(extra))
+          if not any(p.endswith('docs/index.html') or p.endswith('docs\\\\index.html') for p in targets):
+              print('FAIL: no docs/**/*.html files found'); sys.exit(1)
+          for target in targets:
+              content = document_body(Path(target).read_text(encoding='utf-8'))
               parser = TagChecker()
               parser.feed(content)
               if parser.errors or parser.stack:
                   print(f'FAIL {target}:', parser.errors, parser.stack); sys.exit(1)
-              print(f'PASS: {target} tag balance 100% clean')
+              print(f'PASS: {target} opening and closing tags balance')
+          "
+
+      - name: Reject em dashes and en dashes
+        run: |
+          python3 -c "
+          from pathlib import Path
+          import sys
+          needles = {'\u2014': 'em dash', '\u2013': 'en dash'}
+          skip = {'.woff2', '.woff', '.png', '.webp', '.ico', '.gif', '.jpg', '.jpeg'}
+          roots = [Path('docs'), Path('templates'), Path('README.md')]
+          files = []
+          for root in roots:
+              if root.is_file():
+                  files.append(root)
+              else:
+                  files.extend(p for p in root.rglob('*') if p.is_file() and p.suffix.lower() not in skip)
+          failed = False
+          for path in files:
+              text = path.read_text(encoding='utf-8')
+              for ch, name in needles.items():
+                  if ch in text:
+                      for n, line in enumerate(text.splitlines(), 1):
+                          if ch in line:
+                              print(f'FAIL {path}:{n} contains an {name}')
+                              failed = True
+          if failed:
+              sys.exit(1)
+          print(f'PASS: no em dash or en dash in {len(files)} text files')
           "
 
       - name: Test Scaffolder CLI (Dry-Run Test)

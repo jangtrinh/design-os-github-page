@@ -3,14 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CK-001 — bàn phím tham chiếu, dựng native trong Blender và kiểm chứng số</title>
+<title>CK-001: bàn phím tham chiếu, dựng native trong Blender và kiểm chứng số</title>
 <meta name="description" content="Gói bàn giao r01 của CK-001: mô hình Blender native 58 phím, 5 núm xoay, 496 mesh, animatic 96 khung, GLB đối chiếu trong dung sai 0.05 mm. Chưa chấp thuận chế tạo.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="../assets/favicon.ico" sizes="any">
+<link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="../assets/favicon-512.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<style>
+@font-face{font-family:"Be Vietnam Pro";font-style:normal;font-weight:400;font-display:swap;src:url("../assets/fonts/be-vietnam-pro-vietnamese-400.woff2") format("woff2");unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:"Be Vietnam Pro";font-style:normal;font-weight:400;font-display:swap;src:url("../assets/fonts/be-vietnam-pro-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Be Vietnam Pro";font-style:normal;font-weight:600;font-display:swap;src:url("../assets/fonts/be-vietnam-pro-vietnamese-600.woff2") format("woff2");unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:"Be Vietnam Pro";font-style:normal;font-weight:600;font-display:swap;src:url("../assets/fonts/be-vietnam-pro-latin-600.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Be Vietnam Pro";font-style:normal;font-weight:800;font-display:swap;src:url("../assets/fonts/be-vietnam-pro-vietnamese-800.woff2") format("woff2");unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:"Be Vietnam Pro";font-style:normal;font-weight:800;font-display:swap;src:url("../assets/fonts/be-vietnam-pro-latin-800.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+</style>
 <style>
 /* Design language carried from jang-personal-site (generation 11): zero-chroma greys, one accent,
-   Inter body at 1.625 line-height, JetBrains Mono for the instrument register, 760px measure,
+   Be Vietnam Pro at 1.625 line-height, system mono for the instrument register, 760px measure,
    Phosphor (regular) as the one icon family, no keyframes. Values are the site's token ladder. */
 :root{
   --c-accent:#00a5ef;--c-accent-fg:#202020;--c-accent-text:#0069a4;--c-sky-600:#0084cc;
@@ -20,10 +29,10 @@
   --t-13:13px;--t-14:14px;--t-16:16px;--t-18:18px;--t-20:20px;--t-24:24px;--t-30:30px;--t-36:36px;--t-48:48px;
   --s-2:4px;--s-3:6px;--s-4:8px;--s-5:10px;--s-6:12px;--s-8:16px;--s-10:20px;--s-12:24px;--s-16:32px;--s-24:48px;--s-32:64px;--s-40:80px;--s-48:96px;--s-64:128px;
   --r-3:8px;--r-4:12px;--r-5:16px;--r-pill:9999px;--ctl-28:28px;--ctl-32:32px;--ctl-48:48px;--tap-min:44px;
-  --fw-body:400;--fw-book:450;--fw-medium:500;--fw-display:550;--fw-semibold:600;
+  --fw-body:400;--fw-book:400;--fw-medium:600;--fw-display:600;--fw-semibold:600;
   --lh-text:1.625;--lh-ui:1.5;--lh-tight:1.1;--track-heading:-0.01em;--track-tight:-0.02em;--track-flat:0;--track-wordmark:-0.08em;
   --w-container:760px;--w-breakout:880px;--dur-fast:150ms;--dur-base:200ms;--ease-out:cubic-bezier(0,0,.2,1);
-  --stack-sans:"Inter",sans-serif;--stack-mono:"JetBrains Mono",monospace;
+  --stack-sans:"Be Vietnam Pro",sans-serif;--stack-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --shadow-ink-4:color-mix(in srgb,var(--c-gray-1200) 4%,transparent);--shadow-ink-6:color-mix(in srgb,var(--c-gray-1200) 6%,transparent);--shadow-ink-8:color-mix(in srgb,var(--c-gray-1200) 8%,transparent);
   --shadow-custom:0 0 0 1px var(--shadow-ink-6),0 1px 2px -1px var(--shadow-ink-6),0 2px 4px 0 var(--shadow-ink-4);
   --shadow-custom-hover:0 0 0 1px var(--shadow-ink-8),0 1px 2px -1px var(--shadow-ink-8),0 2px 4px 0 var(--shadow-ink-6);
@@ -105,7 +114,7 @@ strong{font-weight:var(--fw-semibold)}
 @media(min-width:960px){.branch-page-media{--bp-w:min(var(--w-breakout),calc(100vw - var(--s-12) * 2));margin-inline:calc(50% - var(--bp-w) / 2) 0;width:var(--bp-w)}}
 
 /* The register: label column + value column sharing one edge. Shared edges do the
-   tracking — one hairline at the head, none per row (soul: an accounting ledger is a rule
+   tracking: one hairline at the head, none per row (soul: an accounting ledger is a rule
    under every row; a technical drawing is not). */
 .register{border-top:1px solid var(--c-gray-300)}
 .register-row{display:grid;grid-template-columns:var(--icon-20) minmax(0,1fr);grid-template-areas:"icon label" "icon body";gap:var(--s-2) var(--s-6);padding-block:var(--s-8)}
@@ -294,11 +303,11 @@ ol.steps .ds-code{margin-top:var(--s-3)}
           <figcaption class="case-plate-caption"><p>AI sinh từ ảnh gốc: bốn hình chiếu, exploded view, kích thước phím 14.0 / 9.5, switch 15.6 × 11, núm Ø16 × 18, khớp <code>dimensions-contract.json</code>. Side view ghi 41.0, bảng thông số ghi 32.0.</p><cite title="a2f2a01b95243e913f3eae8e9632c165364a31bc7f2c3b51781f2c28e4f1e030">sha256 · a2f2a01b9524…</cite></figcaption>
         </figure></li>
         <li><figure class="ds-card">
-          <div class="ds-card-stage capture-stage"><span class="ds-chip case-plate-chip" data-variant="mono">03 · 360 view</span><a href="reference/360-product-view.png"><img src="reference/360-product-view.png" width="1536" height="1024" alt="360 product view do AI sinh: tám góc quay 0°–315° và sáu cận cảnh keycap, núm xoay, góc, cạnh, đáy, đèn RGB" loading="lazy" onerror="this.onerror=null;this.closest('figure').hidden=true"></a></div>
+          <div class="ds-card-stage capture-stage"><span class="ds-chip case-plate-chip" data-variant="mono">03 · 360 view</span><a href="reference/360-product-view.png"><img src="reference/360-product-view.png" width="1536" height="1024" alt="360 product view do AI sinh: tám góc quay 0° to 315° và sáu cận cảnh keycap, núm xoay, góc, cạnh, đáy, đèn RGB" loading="lazy" onerror="this.onerror=null;this.closest('figure').hidden=true"></a></div>
           <figcaption class="case-plate-caption"><p>Tám góc quay cách nhau 45° và sáu cận cảnh; dùng để đọc tỉ lệ, độ dốc và cách ánh sáng đi qua lớp acrylic trước khi dựng.</p><cite title="f94bd46005ad246b4656e2e6660ed61995b8526b6d05270bca20a996631c8009">sha256 · f94bd46005ad…</cite></figcaption>
         </figure></li>
         <li><figure class="ds-card">
-          <div class="ds-card-stage capture-stage"><span class="ds-chip case-plate-chip" data-variant="mono">04 · parts catalog rev 01</span><a href="reference/parts-catalog-rev01.png"><img src="reference/parts-catalog-rev01.png" width="1223" height="1286" alt="Parts catalog do AI sinh: exploded view đánh số 1–10 và mười thẻ chi tiết P-001 đến P-010 với vật liệu, số lượng, kích thước" loading="lazy" onerror="this.onerror=null;this.closest('figure').hidden=true"></a></div>
+          <div class="ds-card-stage capture-stage"><span class="ds-chip case-plate-chip" data-variant="mono">04 · parts catalog rev 01</span><a href="reference/parts-catalog-rev01.png"><img src="reference/parts-catalog-rev01.png" width="1223" height="1286" alt="Parts catalog do AI sinh: exploded view đánh số 1 to 10 và mười thẻ chi tiết P-001 đến P-010 với vật liệu, số lượng, kích thước" loading="lazy" onerror="this.onerror=null;this.closest('figure').hidden=true"></a></div>
           <figcaption class="case-plate-caption"><p>Mười nhóm chi tiết P-001 đến P-010 với vật liệu, số lượng và kích thước; đối chiếu với 7 nhóm chi tiết mà gate hình học đã qua.</p><cite title="acf7b869fc4509f904d01453f695a25f1e1377e6fa68e19d12e90036f03166bf">sha256 · acf7b869fc45…</cite></figcaption>
         </figure></li>
       </ul>
@@ -380,6 +389,5 @@ ol.steps .ds-code{margin-top:var(--s-3)}
   });
 })();
 </script>
-<script data-name="BMC-Widget" data-cfasync="false" src="https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js" data-id="jangtrinh" data-description="Support me on Buy me a coffee!" data-message="" data-color="#FF813F" data-position="Right" data-x_margin="18" data-y_margin="18"></script>
 </body>
 </html>

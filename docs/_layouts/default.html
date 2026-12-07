@@ -8,7 +8,17 @@
 {% seo %}
 <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
-<link rel="icon" href="data:,">
+<link rel="icon" href="{{ '/assets/favicon.ico' | relative_url }}" sizes="any">
+<link rel="icon" href="{{ '/assets/favicon-32.png' | relative_url }}" type="image/png" sizes="32x32">
+<link rel="icon" href="{{ '/assets/favicon-512.png' | relative_url }}" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="{{ '/assets/apple-touch-icon.png' | relative_url }}">
+<meta property="og:image" content="{{ '/images/og.png' | absolute_url }}">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="design:os by Jang">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{{ '/images/og.png' | absolute_url }}">
+<meta name="twitter:image:alt" content="design:os by Jang">
 <link rel="preload" href="{{ '/assets/fonts/be-vietnam-pro-latin-400.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{ '/assets/fonts/be-vietnam-pro-latin-800.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
@@ -54,6 +64,39 @@
   document.querySelectorAll('.prose a[href^="../"]').forEach(function (a) {
     a.setAttribute("href", base + a.getAttribute("href").replace(/^(\.\.\/)+/, ""));
   });
+})();
+</script>
+<script>
+/* Fade the nav edges only on the side that still has tabs off screen. */
+(function () {
+  var nav = document.querySelector(".home-nav-links");
+  if (!nav) return;
+  function update() {
+    var max = nav.scrollWidth - nav.clientWidth;
+    var scrolled = nav.scrollLeft > 1;
+    var edge = nav.getBoundingClientRect().left;
+    var clip = 0;
+    if (scrolled) {
+      var tabs = nav.querySelectorAll(".ds-tab");
+      for (var i = 0; i < tabs.length; i++) {
+        var r = tabs[i].getBoundingClientRect();
+        if (r.left < edge - 0.5 && r.right > edge + 0.5) {
+          clip = Math.ceil(r.right - edge);
+          break;
+        }
+      }
+    }
+    nav.style.setProperty("--clip-left", clip + "px");
+    nav.classList.toggle("is-scrolled", scrolled);
+    nav.classList.toggle("can-scroll-more", max - nav.scrollLeft > 1);
+  }
+  nav.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("resize", update);
+  nav.addEventListener("focusin", function () {
+    requestAnimationFrame(function () { requestAnimationFrame(update); });
+  });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(update);
+  update();
 })();
 </script>
 </body>
