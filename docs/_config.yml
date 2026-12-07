@@ -13,12 +13,13 @@ repository_url: https://github.com/jangtrinh/design-os-github-page
 wordmark: DESIGN:OS
 wordmark_url: https://jangtrinh.github.io/design-os/
 eyebrow: DESIGN:OS Toolchain          # short product family label, e.g. design:os
-logo: /images/cover.png          # a real capture under docs/images/
+logo: /images/og.png          # 1280x640 social image: clay mark plus a capture of this page
+image: /images/og.png
 nav:                        # one entry per Markdown page under docs/, in reading order
   - { title: Cookbook, url: /cookbook.html }
 footer:
   - { title: GitHub, url: https://github.com/jangtrinh/design-os-github-page }
-  - { title: License, url: https://github.com/jangtrinh/design-os-github-page/blob/main/LICENSE }
+  - { title: FREE, url: https://github.com/jangtrinh/design-os-github-page/blob/main/LICENSE }
   - { title: jang.work, url: "https://www.jang.work/?utm_source=github&utm_medium=pages&utm_campaign=design-os-github-page" }
   - { title: Buy me a coffee, url: https://buymeacoffee.com/jangtrinh }
 plugins:
@@ -28,8 +29,16 @@ plugins:
 relative_links:
   enabled: true
   collections: false
+twitter:
+  card: summary_large_image
 defaults:
   - scope: { path: "" }
-    values: { layout: default }
+    values:
+      layout: default
+      image:
+        path: /images/og.png
+        width: 1280
+        height: 640
+        alt: design:os by Jang
   - scope: { path: "google*.html" }
     values: { sitemap: false }

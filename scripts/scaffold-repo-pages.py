@@ -13,7 +13,7 @@ Examples:
   python3 scaffold-repo-pages.py --owner alice --repo fast-kv --name "FastKV" \
     --tagline "Sub-millisecond persistent key-value store in pure Go." \
     --desc "FastKV is a zero-dependency, crash-safe embedded key-value database." \
-    --accent "#2563eb" --bmc "alicebuilds"
+    --bmc "alicebuilds"
 """
 
 import argparse
@@ -21,8 +21,6 @@ import os
 import shutil
 import sys
 from datetime import datetime
-
-DEFAULT_ACCENT = "#0969da"
 
 def get_templates_dir():
     # Relative to this script: ../templates
@@ -47,9 +45,8 @@ def main():
     parser.add_argument("--repo", required=True, help="Repository name (e.g. my-tool)")
     parser.add_argument("--name", help="Display name of the tool (default: title-cased repo)")
     parser.add_argument("--tagline", help="Proposition sentence for the hero h1 (e.g. 'Build UI faster with code.')")
-    parser.add_argument("--category", default="Source Available", help="Category or ecosystem eyebrow (default: Source Available)")
+    parser.add_argument("--category", default="Tool", help="Category or ecosystem eyebrow (default: Tool)")
     parser.add_argument("--desc", help="Meta description under 160 characters for SEO/AEO")
-    parser.add_argument("--accent", default=DEFAULT_ACCENT, help=f"Hex accent color (default: {DEFAULT_ACCENT})")
     parser.add_argument("--bmc", default="", help="Buy Me A Coffee ID (e.g. jangtrinh). Leave empty to omit.")
     parser.add_argument("--wordmark", help="Wordmark brand name for footer/nav (default: UPPERCASE OWNER)")
     parser.add_argument("--wordmark-url", help="Wordmark target URL (default: https://github.com/OWNER)")
@@ -63,8 +60,7 @@ def main():
     name = args.name.strip() if args.name else repo.replace("-", " ").title()
     category = args.category.strip()
     tagline = args.tagline.strip() if args.tagline else f"{name}: deterministic tool for developers."
-    desc = args.desc.strip() if args.desc else f"{name}: source-available, production-ready toolchain built for modern engineering teams."
-    accent = args.accent.strip()
+    desc = args.desc.strip() if args.desc else f"{name}: a local toolchain for this repository. FREE."
     bmc_id = args.bmc.strip()
     wordmark = args.wordmark.strip() if args.wordmark else owner.upper()
     wordmark_url = args.wordmark_url.strip() if args.wordmark_url else f"https://github.com/{owner}"
@@ -85,7 +81,6 @@ def main():
         "TAGLINE": tagline,
         "PROPOSITION_SENTENCE": tagline,
         "META_DESCRIPTION": desc,
-        "ACCENT_COLOR": accent,
         "BMC_ID": bmc_id,
         "BMC_SCRIPT": bmc_script,
         "WORDMARK": wordmark,
@@ -129,6 +124,14 @@ def main():
             if os.path.isfile(src):
                 shutil.copy2(src, os.path.join(fonts_dst, name))
                 print(f"  ✓ Created: {os.path.join(fonts_dst, name)}")
+
+    for icon_name in ("favicon.ico", "favicon-32.png", "favicon-512.png", "apple-touch-icon.png"):
+        icon_src = os.path.join(templates_dir, "assets", icon_name)
+        icon_dst = os.path.join(out_dir, "assets", icon_name)
+        if os.path.isfile(icon_src):
+            os.makedirs(os.path.dirname(icon_dst), exist_ok=True)
+            shutil.copy2(icon_src, icon_dst)
+            print(f"  ✓ Created: {icon_dst}")
 
     if args.nojekyll:
         nojekyll_path = os.path.join(out_dir, ".nojekyll")

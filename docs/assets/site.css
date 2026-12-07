@@ -1,4 +1,4 @@
-/* design:os family default (02 §2.2–2.4, 03 §3.2).
+/* design:os family default (02 section 2.2 to 2.4, 03 section 3.2).
    Dark canvas, one orange accent #fca849, Be Vietnam Pro 400/600/800,
    system mono for eyebrows, code and live values. Light scheme follows
    prefers-color-scheme. No second brand family, no font CDN, no shadow. */
@@ -81,7 +81,7 @@
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--c-canvas);color:var(--c-text);font-family:var(--stack-sans);font-size:var(--t-16);line-height:var(--lh-text);font-weight:var(--fw-body);font-synthesis:none;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
-::selection{background:var(--c-accent);color:var(--c-accent-fg)}
+::selection{background:var(--c-text);color:var(--c-canvas)}
 :focus-visible{outline:2px solid var(--c-text);outline-offset:3px}
 p{margin:0 0 var(--s-8);max-width:68ch}
 p a,li a,dd a{color:var(--c-text);text-decoration:underline;text-decoration-color:var(--c-text-3);text-underline-offset:3px}
@@ -110,17 +110,22 @@ strong{font-weight:var(--fw-semibold)}
   .ds-tab{padding-inline:8px}
   .home-nav-links{mask-image:linear-gradient(to right,#000 calc(100% - 14px),transparent);-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 14px),transparent)}
 }
-.ds-tab[aria-current="page"]{background:var(--c-raised);color:var(--c-text)}
-@media(min-width:1024px){
-  .ds-tab{height:32px}
-  .ds-tab::after{content:"";position:absolute;inset:-6px 0}
+/* At 360px the row otherwise ends 1px inside the FAQ tab. 4px of end margin
+   lands the clip in the gap after Specs, so FAQ is fully in the scroll. */
+@media (max-width:360px){
+  .home-nav-links{margin-inline-end:4px}
 }
+.ds-tab[aria-current="page"]{background:var(--c-raised);color:var(--c-text)}
+.ds-shell-nav .ds-tab:focus-visible,
+.ds-shell-footer .ds-tab:focus-visible{outline-offset:-3px}
 
 .ds-shell-main{flex:1;padding-block:48px}
 .ds-shell-main>section{margin-top:64px;scroll-margin-top:64px}
 .ds-shell-main>section:first-child{margin-top:32px}
 .ds-shell-main>section[data-pace="tight"]{margin-top:48px}
 .ds-shell-main>section[data-pace="chapter"]{margin-top:96px}
+#specs > h3{margin-top:var(--s-24)}
+#specs > h3:first-of-type{margin-top:var(--s-12)}
 @media(min-width:640px){
   .ds-shell{--ds-gutter:24px}
   .ds-shell-main{padding-block:64px}
@@ -185,6 +190,7 @@ ol.steps .ds-code{margin-top:8px}
 .ds-icon-row-meta{color:var(--c-text-3);font-family:var(--stack-mono);font-size:var(--t-13);white-space:nowrap}
 .ds-icon-row .ph{color:var(--c-text-3)}
 
+.faq details:not([open]) > :not(summary){display:none}
 .faq details{border-top:1px solid var(--c-border)}
 .faq details:last-of-type{border-bottom:1px solid var(--c-border)}
 .faq summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;padding-block:8px;cursor:pointer;font-weight:var(--fw-medium);list-style:none}
@@ -259,6 +265,8 @@ ol.steps .ds-code{margin-top:8px}
 .track::-webkit-scrollbar{display:none}
 .slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;aspect-ratio:5/3;border:1px solid var(--c-border);border-radius:14px;background:var(--c-plate);overflow:hidden;position:relative}
 .slide a{display:block;width:100%;height:100%}
+.slide picture,.plate picture{display:block;width:100%;height:100%}
+.plate picture{height:auto}
 .slide img{display:block;width:100%;height:100%;object-fit:contain;background:var(--c-plate)}
 .carousel-btn{position:absolute;top:50%;transform:translateY(-50%);left:8px;width:44px;height:44px;min-height:44px;padding:0;border-radius:var(--r-pill);background:var(--c-surface);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid var(--c-border);z-index:2;color:var(--c-text)}
 .carousel-btn[data-side="next"]{left:auto;right:8px}
