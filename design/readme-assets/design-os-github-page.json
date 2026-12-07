@@ -1,0 +1,72 @@
+{
+ "slug": "github-page",
+ "mark": "design-os-github-page.webp",
+ "card_sub": "design-os-github-page",
+ "accent": "#fca849",
+ "cover_eb": [
+  "DESIGN:OS GitHub Pages",
+  "v1.0.0"
+ ],
+ "headline": "A repo in.<br>A site out.",
+ "sub": "Python scripts that write a GitHub Pages site, JSON-LD, llms.txt and a README for your repo. Standard library only.",
+ "flow_eb": [
+  "DESIGN:OS GitHub Pages",
+  "how a repo gets its site"
+ ],
+ "flow_title": "From a repo to a site agents can read.",
+ "cards": [
+  [
+   "01 &middot; REPO",
+   "Start from your repo",
+   [
+    [
+     "--owner and --repo",
+     "The only two required flags. Name, tagline and description are optional."
+    ],
+    [
+     "Python 3, standard library",
+     "No packages to install. CI runs the scaffolder on Python 3.11."
+    ]
+   ],
+   "The scripts run on your machine"
+  ],
+  [
+   "02 &middot; SCAFFOLD",
+   "Two scripts write the files",
+   [
+    [
+     "scaffold-repo-pages.py",
+     "Writes docs/ with index.html, sitemap.xml, robots.txt, llms.txt, a layout, site.css, fonts and favicons."
+    ],
+    [
+     "scaffold-repo-delivery.py",
+     "Writes plugin manifests for four hosts, a skill, /doctor, governance files and a 12-section README.md."
+    ],
+    [
+     "--no-readme",
+     "Keeps the README.md you already have."
+    ]
+   ],
+   "Add <span class=nw>--nojekyll</span> to skip Jekyll on Pages"
+  ],
+  [
+   "03 &middot; VERIFY",
+   "Gates before you publish",
+   [
+    [
+     "verify-repo-delivery.py",
+     "Five gates: manifests, skill and doctor, governance files, README sections, image paths."
+    ],
+    [
+     "seo-aeo-geo-harness.py",
+     "Five gates on the README: links, metadata, llms.txt, FAQ, image alt text."
+    ],
+    [
+     "A known limit",
+     "Links are only fetched with --check-links. Without it the harness counts the URLs."
+    ]
+   ],
+   "Start with <span class=nw>python3 scripts/self_check.py</span>"
+  ]
+ ]
+}
