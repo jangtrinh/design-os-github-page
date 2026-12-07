@@ -343,11 +343,6 @@ make build  # or: npm install / go build / cargo build</code></pre>
           <span class="ds-icon-row-meta">github</span>
           <svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200,64V168a8,8,0,0,1-16,0V83.31L69.66,197.66a8,8,0,0,1-11.32-11.32L172.69,72H88a8,8,0,0,1,0-16H192A8,8,0,0,1,200,64Z"/></svg>
         </a>
-        <a class="ds-icon-row" href="https://github.com/{{OWNER}}/{{REPO}}/blob/main/LICENSE">
-          <svg class="ph" data-lead="true" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M239.43,133l-32-80h0a8,8,0,0,0-9.16-4.84L136,62V40a8,8,0,0,0-16,0V65.58L54.26,80.19A8,8,0,0,0,48.57,85h0v.06L16.57,165a7.92,7.92,0,0,0-.57,3c0,23.31,24.54,32,40,32s40-8.69,40-32a7.92,7.92,0,0,0-.57-3L66.92,93.77,120,82V208H104a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16H136V78.42L187,67.1,160.57,133a7.92,7.92,0,0,0-.57,3c0,23.31,24.54,32,40,32s40-8.69,40-32A7.92,7.92,0,0,0,239.43,133ZM56,184c-7.53,0-22.76-3.61-23.93-14.64L56,109.54l23.93,59.82C78.76,180.39,63.53,184,56,184Zm144-32c-7.53,0-22.76-3.61-23.93-14.64L200,77.54l23.93,59.82C222.76,148.39,207.53,152,200,152Z"/></svg>
-          <span class="ds-icon-row-label">FREE</span>
-          <svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200,64V168a8,8,0,0,1-16,0V83.31L69.66,197.66a8,8,0,0,1-11.32-11.32L172.69,72H88a8,8,0,0,1,0-16H192A8,8,0,0,1,200,64Z"/></svg>
-        </a>
       </div>
     </section>
   </main>
@@ -358,12 +353,44 @@ make build  # or: npm install / go build / cargo build</code></pre>
       <a class="wordmark" href="{{WORDMARK_URL}}">{{WORDMARK}}</a>
       <nav class="ds-shell-footer-nav" aria-label="Footer">
         <a class="ds-tab" href="https://github.com/{{OWNER}}/{{REPO}}"><svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208.31,75.68A59.78,59.78,0,0,0,202.93,28,8,8,0,0,0,196,24a59.75,59.75,0,0,0-48,24H124A59.75,59.75,0,0,0,76,24a8,8,0,0,0-6.93,4,59.78,59.78,0,0,0-5.38,47.68A58.14,58.14,0,0,0,56,104v8a56.06,56.06,0,0,0,48.44,55.47A39.8,39.8,0,0,0,96,192v8H72a24,24,0,0,1-24-24A40,40,0,0,0,8,136a8,8,0,0,0,0,16,24,24,0,0,1,24,24,40,40,0,0,0,40,40H96v16a8,8,0,0,0,16,0V192a24,24,0,0,1,48,0v40a8,8,0,0,0,16,0V192a39.8,39.8,0,0,0-8.44-24.53A56.06,56.06,0,0,0,216,112v-8A58.14,58.14,0,0,0,208.31,75.68ZM200,112a40,40,0,0,1-40,40H112a40,40,0,0,1-40-40v-8a41.74,41.74,0,0,1,6.9-22.48A8,8,0,0,0,80,73.83a43.81,43.81,0,0,1,.79-33.58,43.88,43.88,0,0,1,32.32,20.06A8,8,0,0,0,119.82,64h32.35a8,8,0,0,0,6.74-3.69,43.87,43.87,0,0,1,32.32-20.06A43.81,43.81,0,0,1,192,73.83a8.09,8.09,0,0,0,1,7.65A41.72,41.72,0,0,1,200,104Z"/></svg>GitHub</a>
-        <a class="ds-tab" href="https://github.com/{{OWNER}}/{{REPO}}/blob/main/LICENSE">FREE</a>
         <a class="ds-tab" href="#main">Back to top</a>
       </nav>
     </div>
   </footer>
 </div>
 {{BMC_SCRIPT}}
+<script>
+/* Fade the nav edges only on the side that still has tabs off screen. */
+(function () {
+  var nav = document.querySelector(".home-nav-links");
+  if (!nav) return;
+  function update() {
+    var max = nav.scrollWidth - nav.clientWidth;
+    var scrolled = nav.scrollLeft > 1;
+    var edge = nav.getBoundingClientRect().left;
+    var clip = 0;
+    if (scrolled) {
+      var tabs = nav.querySelectorAll(".ds-tab");
+      for (var i = 0; i < tabs.length; i++) {
+        var r = tabs[i].getBoundingClientRect();
+        if (r.left < edge - 0.5 && r.right > edge + 0.5) {
+          clip = Math.ceil(r.right - edge);
+          break;
+        }
+      }
+    }
+    nav.style.setProperty("--clip-left", clip + "px");
+    nav.classList.toggle("is-scrolled", scrolled);
+    nav.classList.toggle("can-scroll-more", max - nav.scrollLeft > 1);
+  }
+  nav.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("resize", update);
+  nav.addEventListener("focusin", function () {
+    requestAnimationFrame(function () { requestAnimationFrame(update); });
+  });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(update);
+  update();
+})();
+</script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 <!--
-  DESIGN:OS — Profile README Template (Author-Grade, Zero-Chroma, 2:1 Isometric Art Direction)
+  DESIGN:OS: Profile README Template (Author-Grade, Zero-Chroma, 2:1 Isometric Art Direction)
   Standard: UKMC.v1
   Discipline: Pure Black & White (B&W), No 3rd Color, Zero Emojis
 -->
@@ -25,7 +25,7 @@
 
 I am **{{NAME}}**, {{ROLE}} based in {{LOCATION}} ({{TIMEZONE}}).
 
-I build **`{{ECOSYSTEM_NAME}}`** — {{ONE_LINE_SYSTEM_DEFINITION}}.
+I build **`{{ECOSYSTEM_NAME}}`**: {{ONE_LINE_SYSTEM_DEFINITION}}.
 
 > **Engineering Creed**: *{{CREED_SENTENCE}}*
 

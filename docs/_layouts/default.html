@@ -66,5 +66,38 @@
   });
 })();
 </script>
+<script>
+/* Fade the nav edges only on the side that still has tabs off screen. */
+(function () {
+  var nav = document.querySelector(".home-nav-links");
+  if (!nav) return;
+  function update() {
+    var max = nav.scrollWidth - nav.clientWidth;
+    var scrolled = nav.scrollLeft > 1;
+    var edge = nav.getBoundingClientRect().left;
+    var clip = 0;
+    if (scrolled) {
+      var tabs = nav.querySelectorAll(".ds-tab");
+      for (var i = 0; i < tabs.length; i++) {
+        var r = tabs[i].getBoundingClientRect();
+        if (r.left < edge - 0.5 && r.right > edge + 0.5) {
+          clip = Math.ceil(r.right - edge);
+          break;
+        }
+      }
+    }
+    nav.style.setProperty("--clip-left", clip + "px");
+    nav.classList.toggle("is-scrolled", scrolled);
+    nav.classList.toggle("can-scroll-more", max - nav.scrollLeft > 1);
+  }
+  nav.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("resize", update);
+  nav.addEventListener("focusin", function () {
+    requestAnimationFrame(function () { requestAnimationFrame(update); });
+  });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(update);
+  update();
+})();
+</script>
 </body>
 </html>

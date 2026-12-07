@@ -5,6 +5,7 @@ All notable changes to `design-os-github-page` are documented in this file.
 ## Unreleased
 
 ### Changed
+- CI rejects an em dash or an en dash in `docs/`, `templates/`, and `README.md`.
 - CI checks tag balance on every `docs/**/*.html` file, and the specs row says that.
 - The root README says FREE and does not discuss a licence.
 - Favicons come from the clay mark. The social image is a 1280 by 640 capture.

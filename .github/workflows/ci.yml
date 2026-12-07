@@ -64,6 +64,34 @@ jobs:
               print(f'PASS: {target} opening and closing tags balance')
           "
 
+      - name: Reject em dashes and en dashes
+        run: |
+          python3 -c "
+          from pathlib import Path
+          import sys
+          needles = {'\u2014': 'em dash', '\u2013': 'en dash'}
+          skip = {'.woff2', '.woff', '.png', '.webp', '.ico', '.gif', '.jpg', '.jpeg'}
+          roots = [Path('docs'), Path('templates'), Path('README.md')]
+          files = []
+          for root in roots:
+              if root.is_file():
+                  files.append(root)
+              else:
+                  files.extend(p for p in root.rglob('*') if p.is_file() and p.suffix.lower() not in skip)
+          failed = False
+          for path in files:
+              text = path.read_text(encoding='utf-8')
+              for ch, name in needles.items():
+                  if ch in text:
+                      for n, line in enumerate(text.splitlines(), 1):
+                          if ch in line:
+                              print(f'FAIL {path}:{n} contains an {name}')
+                              failed = True
+          if failed:
+              sys.exit(1)
+          print(f'PASS: no em dash or en dash in {len(files)} text files')
+          "
+
       - name: Test Scaffolder CLI (Dry-Run Test)
         run: |
           python3 scripts/scaffold-repo-pages.py \

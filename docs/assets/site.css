@@ -108,7 +108,20 @@ strong{font-weight:var(--fw-semibold)}
 .ds-tab{position:relative;display:inline-flex;align-items:center;gap:8px;height:44px;padding-inline:12px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--c-text-2);font-family:inherit;font-size:var(--t-14);font-weight:var(--fw-medium);white-space:nowrap;transition:color var(--dur-base) var(--ease-out),background-color var(--dur-base) var(--ease-out)}
 @media (max-width:720px){
   .ds-tab{padding-inline:8px}
-  .home-nav-links{mask-image:linear-gradient(to right,#000 calc(100% - 14px),transparent);-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 14px),transparent)}
+  /* Right fade at rest. After a scroll, the left edge fades too.
+     At the end the right fade drops so the last tab is not a sliver. */
+  .home-nav-links{
+    scroll-padding-inline:14px;
+    --nav-fade:linear-gradient(to right,#000 calc(100% - 14px),transparent);
+    mask-image:var(--nav-fade);
+    -webkit-mask-image:var(--nav-fade);
+  }
+  .home-nav-links.is-scrolled{
+    --nav-fade:linear-gradient(to right,transparent var(--clip-left,0px),#000 calc(var(--clip-left,0px) + 12px),#000 calc(100% - 14px),transparent);
+  }
+  .home-nav-links.is-scrolled:not(.can-scroll-more){
+    --nav-fade:linear-gradient(to right,transparent var(--clip-left,0px),#000 calc(var(--clip-left,0px) + 12px));
+  }
 }
 /* At 360px the row otherwise ends 1px inside the FAQ tab. 4px of end margin
    lands the clip in the gap after Specs, so FAQ is fully in the scroll. */
@@ -165,6 +178,9 @@ strong{font-weight:var(--fw-semibold)}
 .register-row dt,.register-row h3{margin:0;font-size:var(--t-16);font-weight:var(--fw-semibold);line-height:var(--lh-text)}
 .register-row dt{font-family:var(--stack-mono);font-size:var(--t-13);font-weight:var(--fw-body);color:var(--c-text-3);padding-top:4px}
 .register-row dd,.register-row p{margin:0;color:var(--c-text-2);max-width:none}
+/* Inline links stay on the line. The box only grows the hit area. */
+.register-row p a{position:relative}
+.register-row p a::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
 .register-row dd{color:var(--c-text)}
 .register-row h3 code{font-weight:var(--fw-medium)}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;margin:0}
