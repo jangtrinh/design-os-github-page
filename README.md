@@ -197,7 +197,7 @@ Once installed, `skills/design-os-github-page/SKILL.md` activates automatically 
 2. **Progressive Context Loading.** Only the entry-point `SKILL.md` router loads initially. Detailed recipes and scripts load on demand.
 3. **Deterministic Execution.** Domain scripts and contracts execute locally with reproducible inputs and outputs.
 4. **Gate Verification.** `scripts/self_check.py` and domain verifiers (`python3 scripts/verify-repo-delivery.py . && python3 scripts/seo-aeo-geo-harness.py`) validate the artifact before completion.
-5. **Zero-Telemetry Delivery.** Verified files are written directly to your workspace with zero external network calls.
+5. **Local delivery.** The scaffolders write the files on your machine and make no network calls. `scripts/seo-aeo-geo-harness.py` can run `gh repo list`. With `--check-links` it sends a HEAD request to each link it checks.
 
 ```text
 User Prompt / CLI Invocation
