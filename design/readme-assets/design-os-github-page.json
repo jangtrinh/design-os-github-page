@@ -1,0 +1,64 @@
+{
+ "slug": "github-page",
+ "mark": "design-os-github-page.webp",
+ "card_sub": "design-os-github-page",
+ "accent": "#fca849",
+ "cover_eb": [
+  "DESIGN:OS GitHub Pages",
+  "v1.0.0"
+ ],
+ "headline": "A repo in.<br>A site out.",
+ "sub": "Python scripts that write a GitHub Pages site, <span class=nw>JSON-LD</span>, llms.txt and a README for your repo. Standard library only.",
+ "flow_eb": [
+  "DESIGN:OS GitHub Pages",
+  "how a repo gets its site"
+ ],
+ "flow_title": "From a repo to a site agents can read.",
+ "cards": [
+  [
+   "01 &middot; REPO",
+   "Start from your repo",
+   [
+    [
+     "scaffold-repo-pages.py",
+     "Needs only <span class=nw>--owner</span> and <span class=nw>--repo</span>. Name, tagline and description are optional."
+    ],
+    [
+     "Python 3, standard library",
+     "No packages to install. CI runs the scaffolder on Python 3.11."
+    ]
+   ],
+   "The scripts run on your machine"
+  ],
+  [
+   "02 &middot; SCAFFOLD",
+   "Write the site files",
+   [
+    [
+     "scaffold-repo-pages.py",
+     "Writes docs/ with index.html, sitemap, robots.txt, llms.txt, layout, CSS, fonts and favicons."
+    ],
+    [
+     "scaffold-repo-delivery.py",
+     "Writes plugin manifests for four hosts, a skill, /doctor, governance files and a 12-section README.md."
+    ]
+   ],
+   "Use <span class=nw>--no-readme</span> to keep your README. Add <span class=nw>--nojekyll</span> to skip Jekyll."
+  ],
+  [
+   "03 &middot; VERIFY",
+   "Verify the output",
+   [
+    [
+     "verify-repo-delivery.py",
+     "Five gates: manifests, skill and doctor, governance files, README sections, image paths."
+    ],
+    [
+     "seo-aeo-geo-harness.py",
+     "Five gates on the README: links, metadata, llms.txt, FAQ and image alt. Live fetches need <span class=nw>--check-links</span>."
+    ]
+   ],
+   "Start with scripts/self_check.py"
+  ]
+ ]
+}

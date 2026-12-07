@@ -5,7 +5,7 @@
 Turn a public repository, developer profile, or organization into an editorial GitHub Pages site with JSON-LD, `llms.txt`, agent plugin manifests, and a 12-section `README.md`.
 
 <p align="center">
-  <img src="docs/images/cover.png" alt="design:os by Jang" width="840">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/cover-dark.png"><img src="docs/images/cover-light.png" alt="design:os by Jang" width="100%"></picture>
 </p>
 
 <p align="center">
@@ -189,11 +189,15 @@ Once installed, `skills/design-os-github-page/SKILL.md` activates automatically 
 
 ## How it works
 
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/flow-dark.png"><img src="docs/images/flow-light.png" alt="design:os by Jang" width="100%"></picture>
+</p>
+
 1. **Intent Routing.** Your AI agent matches your request against `skills/design-os-github-page/SKILL.md` frontmatter triggers.
 2. **Progressive Context Loading.** Only the entry-point `SKILL.md` router loads initially. Detailed recipes and scripts load on demand.
 3. **Deterministic Execution.** Domain scripts and contracts execute locally with reproducible inputs and outputs.
 4. **Gate Verification.** `scripts/self_check.py` and domain verifiers (`python3 scripts/verify-repo-delivery.py . && python3 scripts/seo-aeo-geo-harness.py`) validate the artifact before completion.
-5. **Zero-Telemetry Delivery.** Verified files are written directly to your workspace with zero external network calls.
+5. **Local delivery.** The scaffolders write the files on your machine and make no network calls. `scripts/seo-aeo-geo-harness.py` can run `gh repo list`. With `--check-links` it sends a HEAD request to each link it checks.
 
 ```text
 User Prompt / CLI Invocation

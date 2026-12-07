@@ -5,6 +5,9 @@ All notable changes to `design-os-github-page` are documented in this file.
 ## Unreleased
 
 ### Changed
+- Cover, flow, and social images were replaced with the re-rendered set.
+- Privacy and the README now say the scaffolders make no network calls, and that `scripts/seo-aeo-geo-harness.py` can run `gh repo list` or send HEAD requests when you pass `--check-links`.
+- The README hero and the How it works section use paired light and dark images. Social meta points at `docs/images/social-preview.png`.
 - CI rejects an em dash or an en dash in `docs/`, `templates/`, and `README.md`.
 - CI checks tag balance on every `docs/**/*.html` file, and the specs row says that.
 - The root README says FREE and does not discuss a licence.
