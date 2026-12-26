@@ -207,9 +207,11 @@ def sitemap_issues(site: Site, path: Path) -> Tuple[List[str], int]:
         tree = ET.fromstring(path.read_bytes())
     except ET.ParseError as exc:
         return [f"{rel} is not valid XML: {exc}"], 0
-    locs = [(e.text or "").strip() for e in tree.iter() if e.tag.rsplit("}", 1)[-1] == "loc"]
+    namespace, _, kind = tree.tag.rpartition("}")
+    loc_tag = f"{namespace}}}loc" if namespace else "loc"  # not <image:loc>, which has its own namespace
+    locs = [(entry.findtext(loc_tag) or "").strip() for entry in tree if entry.find(loc_tag) is not None]
     issues = [] if locs else [f"{rel} lists no <loc>"]
-    if locs and not any(same_url(loc, site.base) for loc in locs):
+    if locs and kind == "urlset" and not any(same_url(loc, site.base) for loc in locs):
         issues.append(f"{rel} does not list the landing page {site.base}")
     for loc in locs:
         if not is_under(loc, site.base):
@@ -232,11 +234,18 @@ def gate_sitemap(site: Site) -> GateResult:
     robots = site.folder / "robots.txt"
     if robots.is_file():
         rel = site.rel(robots)
+        agents: List[str] = []
+        previous = ""
         for line in read_text(robots).splitlines():
             key, _, value = line.split("#", 1)[0].partition(":")
             key, value = key.strip().lower(), value.strip()
-            if key == "disallow" and value == "/":
-                issues.append(f"{rel} blocks the whole site (Disallow: /)")
+            if not key:
+                continue
+            if key == "user-agent":
+                agents = [*agents, value] if previous == "user-agent" else [value]
+            previous = key
+            if key == "disallow" and value == "/" and "*" in agents:
+                issues.append(f"{rel} blocks every crawler from the whole site (Disallow: /)")
             elif key == "sitemap" and not same_url(value, f"{site.base}sitemap.xml"):
                 issues.append(f"{rel} points to {value}, expected {site.base}sitemap.xml")
     return not issues, summary, issues
@@ -257,8 +266,12 @@ def gate_social_card(site: Site) -> GateResult:
 
 
 def llms_subject_issues(rel: str, text: str, owner: str, repo: Optional[str]) -> List[str]:
-    """An llms.txt that never names its own repository describes something else."""
-    expected = f"https://github.com/{owner}/{repo}" if repo else f"https://github.com/{owner}"
+    """An llms.txt that never names its own repository describes something else.
+
+    A profile (alice/alice) or organization (alice/.github) repository describes the account.
+    """
+    is_profile = repo is None or repo.lower() in (owner.lower(), ".github")
+    expected = f"https://github.com/{owner}" if is_profile else f"https://github.com/{owner}/{repo}"
     if re.search(re.escape(expected) + r"(?![\w-])", text, re.IGNORECASE):
         return []
     return [f"{rel} never links {expected}, so it does not describe this repository"]

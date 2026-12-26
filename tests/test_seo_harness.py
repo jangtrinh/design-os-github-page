@@ -97,6 +97,15 @@ class HonestReports(HarnessCase):
         self.assertNotIn("all card alts", gates["G5_SEMANTIC_IMG_ALT"]["summary"])
 
 
+class ProfileRepositories(HarnessCase):
+    def test_profile_llms_txt_describes_the_account_not_the_repository(self) -> None:
+        self.write("llms.txt", "# Alice\n\n> Tools by Alice.\n\n- [GitHub](https://github.com/alice)\n")
+        for name in ("alice", ".github"):
+            with self.subTest(repo=name):
+                self.git_remote(f"https://github.com/alice/{name}.git")
+                self.assertEqual(self.gates()["G3_GEO_LLMS_TXT"]["issues"], [])
+
+
 class SiteGates(HarnessCase):
     CANONICAL, JSON_LD, SITEMAP, SOCIAL, LLMS = (
         "G6_SITE_CANONICAL", "G7_SITE_JSON_LD", "G8_SITE_SITEMAP", "G9_SITE_SOCIAL_CARD", "G10_SITE_LLMS_TXT",
@@ -201,6 +210,19 @@ class SiteGates(HarnessCase):
         self.assert_red(self.SITEMAP, "Disallow")
         self.write("docs/robots.txt", ROBOTS.replace("alice", "bob"))
         self.assert_red(self.SITEMAP, "bob")
+
+    def test_robots_txt_may_block_one_crawler(self) -> None:
+        self.write("docs/robots.txt", "User-agent: GPTBot\nUser-agent: CCBot\nDisallow: /\n\n" + ROBOTS)
+        self.assertEqual(self.gates()[self.SITEMAP]["issues"], [])
+
+    def test_sitemap_index_and_image_entries_are_not_pages(self) -> None:
+        image = '<image:image xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"><image:loc>https://cdn.example/a.png</image:loc></image:image>'
+        self.write("docs/sitemap.xml", SITEMAP.replace("</url>", image + "</url>"))
+        self.assertEqual(self.gates()[self.SITEMAP]["issues"], [])
+        self.write("docs/pages.xml", SITEMAP)
+        self.write("docs/sitemap.xml", '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap>'
+                   "<loc>https://alice.github.io/demo/pages.xml</loc></sitemap></sitemapindex>")
+        self.assertEqual(self.gates()[self.SITEMAP]["issues"], [])
 
     def test_social_card_without_its_image_file(self) -> None:
         (self.repo / "docs/images/cover.png").unlink()
