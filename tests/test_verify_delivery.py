@@ -67,7 +67,9 @@ class DeliveryVerifier(ScriptCase):
 
     def test_paths_that_leave_the_repository_or_are_the_wrong_kind(self) -> None:
         codex = json.loads((self.repo / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
-        for field, value in (("logo", "/etc/hosts"), ("logo", "./"), ("skills", "../"), ("skills", "./README.md")):
+        for field, value in (("logo", "/etc/hosts"), ("logo", "./"), ("logo", "javascript:alert(1)"), ("skills", "../"), ("skills", "./README.md"), ("skills", "loop")):
+            (self.repo / "loop").unlink(missing_ok=True)
+            (self.repo / "loop").symlink_to("loop")
             with self.subTest(field=field, value=value):
                 changed = {**codex, "interface": {**codex["interface"]}}
                 (changed["interface"] if field == "logo" else changed)[field] = value
@@ -76,7 +78,8 @@ class DeliveryVerifier(ScriptCase):
 
     def test_marketplace_source_without_a_dot_and_entry_without_a_name(self) -> None:
         name = "design-os-github-page"
-        for plugins, needle in (([{"name": name, "source": "bundles/gone"}], "bundles/gone"), ([{}], "without a name"), ([{"name": name, "source": ".."}], "..")):
+        for plugins, needle in (([{"name": name, "source": "bundles/gone"}], "bundles/gone"), ([{}], "without a name"), ([{"name": name, "source": ".."}], ".."),
+                                ([{"name": name}], "no source"), ([{"name": name, "source": {"source": "local", "path": " "}}], "no source")):
             with self.subTest(needle=needle):
                 self.write(".claude-plugin/marketplace.json", json.dumps({"name": "m", "plugins": plugins}))
                 self.assert_red("D1_PLUGIN_MANIFESTS", needle)
@@ -117,7 +120,7 @@ class DeliveryVerifier(ScriptCase):
 
     def test_links_that_leave_the_repository(self) -> None:
         (self.tmp / "sibling.txt").write_text("x", encoding="utf-8")
-        for link in ("../sibling.txt", "./../sibling.txt", "%2e%2e/sibling.txt"):
+        for link in ("../sibling.txt", "./../sibling.txt", "%2e%2e/sibling.txt", "../../../elsewhere"):
             with self.subTest(link=link):
                 self.add_to_readme(f"[x]({link})")
                 self.assert_red("D4_README_12_SECTIONS", link)
@@ -126,6 +129,19 @@ class DeliveryVerifier(ScriptCase):
         self.add_to_readme('<A data-href="LICENSE" HREF="gone.md">x</A> <IMG alt="x" SRC="gone.png" data-src="LICENSE">')
         self.assert_red("D4_README_12_SECTIONS", "gone.md")
         self.assert_red("D5_IMAGE_PATHS_VALID", "gone.png")
+
+    def test_examples_do_not_swallow_the_text_after_them(self) -> None:
+        readme = (self.repo / "README.md").read_text(encoding="utf-8")
+        for example in ("```md\n- ```\n```", "<!--\n```\ndraft\n-->", "<!-- a ` -->", 'Compare <a "><b>">.'):
+            with self.subTest(example=example):
+                self.write("README.md", readme)
+                self.add_to_readme(f"{example}\n[x](gone.md) <!-- b ` -->\n\n![A [v2] preview](gone.png)")
+                self.assert_red("D4_README_12_SECTIONS", "gone.md")
+                self.assert_red("D5_IMAGE_PATHS_VALID", "gone.png")
+
+    def test_brackets_in_prose_and_a_link_to_the_repository(self) -> None:
+        self.add_to_readme("value](optional) and [the repository](../../)")
+        self.assertEqual(self.verify()["D4_README_12_SECTIONS"]["issues"], [])
 
     def test_markdown_that_is_not_a_link(self) -> None:
         self.write("docs/guide(v2).md", "x")

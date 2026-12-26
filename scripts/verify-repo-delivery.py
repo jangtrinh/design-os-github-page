@@ -70,20 +70,19 @@ def blank_fields(data: dict, fields: tuple[str, ...]) -> list[str]:
     return [f for f in fields if not (isinstance(data.get(f), str) and data[f].strip())]
 
 
-def has_scheme(address: str) -> bool:
-    return re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", address) is not None
+WEB = ("http://", "https://")
 
 
 def is_inside(root: Path, path: Path) -> bool:
     try:
         resolved = path.resolve()
-    except (OSError, ValueError):  # a name no file system accepts
+    except (OSError, ValueError, RuntimeError):  # a name no file system accepts, or a symlink to itself
         return False
     return resolved == root or root in resolved.parents
 
 
 def path_issue(root: Path, rel: str, field: str, value: object, wants_folder: bool) -> list[str]:
-    if not isinstance(value, str) or not value or has_scheme(value):
+    if not isinstance(value, str) or not value or value.startswith(WEB):
         return []
     path = root / value
     if not is_inside(root, path):
@@ -93,16 +92,20 @@ def path_issue(root: Path, rel: str, field: str, value: object, wants_folder: bo
     return []
 
 
-def local_source(data: dict, entry: dict) -> object:
-    """The folder a marketplace entry installs from, or None when it comes from another repository."""
+def source_issues(root: Path, rel: str, data: dict, entry: dict) -> list[str]:
+    """Whether a marketplace entry installs from a folder that exists in this repository."""
     source = entry.get("source")
-    if isinstance(source, dict):
-        return source.get("path") if source.get("source", "local") == "local" else None
     metadata = data.get("metadata")
-    plugin_root = metadata.get("pluginRoot") if isinstance(metadata, dict) else None
-    if isinstance(source, str) and isinstance(plugin_root, str) and not has_scheme(source):
-        return posixpath.join(plugin_root, source)
-    return source
+    prefix = metadata.get("pluginRoot") if isinstance(metadata, dict) else None
+    if isinstance(source, dict):
+        if source.get("source", "local") != "local":
+            return []  # installs from another repository
+        source, prefix = source.get("path"), None
+    if not isinstance(source, str) or not source.strip():
+        return [f"{rel}: {entry.get('name') or 'a plugin'} has no source to install from"]
+    if isinstance(prefix, str) and not source.startswith(WEB):
+        source = posixpath.join(prefix, source)
+    return path_issue(root, rel, "source", source, wants_folder=True)
 
 
 def marketplace_issues(root: Path, rel: str, data: dict, plugin_names: set[str]) -> list[str]:
@@ -116,7 +119,7 @@ def marketplace_issues(root: Path, rel: str, data: dict, plugin_names: set[str])
     for name in sorted(plugin_names - offered):
         issues.append(f"{rel}: does not offer {name}, only {', '.join(sorted(offered)) or 'unnamed plugins'}")
     for entry in entries:
-        issues += path_issue(root, rel, "source", local_source(data, entry), wants_folder=True)
+        issues += source_issues(root, rel, data, entry)
     return issues
 
 
@@ -202,29 +205,26 @@ def gate_d3_trust_governance(root: Path) -> tuple[bool, list[str]]:
     return len(issues) == 0, issues
 
 
-FENCE_RE = re.compile(r"[ \t>]*(?:[-*+]\s+|\d+[.)]\s+)?(`{3,}|~{3,})(.*)")
-INLINE_CODE_RE = re.compile(r"(?s)(?<!`)(`+)(?!`)(?:(?!\n\s*\n).)+?(?<!`)\1(?!`)")
+# Whichever of these starts first wins, so a fence inside a comment, or the reverse, is only text.
+EXAMPLES_RE = re.compile(
+    r"""(?msx)
+    ^[ \t>]* (?:(?:[-*+]|\d+[.)])[ \t]+)? (?P<fence>`{3,}(?=[^`\n]*$)|~{3,}) [^\n]*$
+        .*? (?:^[ \t>]*(?P=fence)[`~]*[ \t]*$|\Z)
+    | <!--.*?-->
+    | (?<!`)(?P<ticks>`+)(?!`) (?:(?!\n\s*\n).)+? (?<!`)(?P=ticks)(?!`)
+    """
+)
 # (address "title"), where the address is <in brackets> or holds balanced parentheses.
 TARGET = r"""\(\s*(<[^<>\n]*>|(?:[^\s()<]|\((?:[^\s()]|\([^\s()]*\))*\))+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)"""
-IMAGE_RE = re.compile(r"!\[[^\]]*\]" + TARGET)
-LINK_RE = re.compile(r"\]" + TARGET)
-HTML_TAG_RE = re.compile(r"""(?i)<(?:a|img)\s(?:[^>"']|"[^"]*"|'[^']*')*>""")
+LABEL = r"\[(?:[^\[\]]|\[[^\[\]]*\])*\]"
+IMAGE_RE = re.compile("!" + LABEL + TARGET)
+LINK_RE = re.compile(LABEL + TARGET)
+HTML_TAG_RE = re.compile(r"""(?i)<(?:a|img)\s(?:=\s*"[^"]*"|=\s*'[^']*'|[^>"'])*>""")
 
 
 def prose_only(text: str) -> str:
     """README text minus code and HTML comments, where a link or an image is only an example."""
-    lines: list[str] = []
-    fence = ""
-    for line in text.splitlines():
-        mark = FENCE_RE.match(line)
-        if fence:
-            if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():
-                fence = ""
-        elif mark and "`" not in mark.group(2):
-            fence = mark.group(1)
-        else:
-            lines.append(line)
-    return re.sub(r"(?s)<!--.*?-->", "", INLINE_CODE_RE.sub("", "\n".join(lines)))
+    return EXAMPLES_RE.sub("", text)
 
 
 class TagAddresses(HTMLParser):
@@ -253,11 +253,11 @@ def readme_addresses(text: str) -> tuple[list[str], list[str]]:
 
 def local_target(root: Path, address: str) -> Path | None:
     """The file a README address points to, or None when GitHub serves it from somewhere else."""
-    if not address or address.startswith(("#", "//")) or has_scheme(address):
+    if not address or address.startswith(("#", "//")) or re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", address):
         return None
     path = posixpath.normpath(unquote(address.split("#")[0].split("?")[0]).lstrip("/"))
-    # GitHub shows the README at <repo>/blob/<branch>/, so ../../issues is the repository's issue list.
-    return None if path.startswith("../../") else root / path
+    # GitHub shows the README at <repo>/blob/<branch>/, so ../../ is the repository and ../../issues its issue list.
+    return None if re.match(r"\.\./\.\.(?!/\.\.)(/|$)", path) else root / path
 
 
 def broken_local_links(root: Path, text: str) -> list[str]:
@@ -320,7 +320,7 @@ def gate_d5_image_paths_valid(root: Path) -> tuple[bool, list[str]]:
         issues.append("README.md has no images")
     local_imgs = [
         src for src in all_imgs
-        if not src.startswith("//") and not has_scheme(src)
+        if not src.startswith(("//", "data:", *WEB))
     ]
     if not local_imgs:
         issues.append("README.md has no local hero/specimen image")
