@@ -6,7 +6,7 @@
 
 ## Documentation
 
-- [Overview](https://{{OWNER}}.github.io/{{REPO}}/): Main project overview, features, and evidence.
+- [Overview]({{SITE_URL}}): Main project overview, features, and evidence.
 - [Repository](https://github.com/{{OWNER}}/{{REPO}}): GitHub repository, source code, and release tags.
 
 ## Core Features & Architecture

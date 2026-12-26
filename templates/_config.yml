@@ -6,7 +6,7 @@
 title: "{{REPO}}"
 description: "{{META_DESCRIPTION}}"
 url: https://{{OWNER}}.github.io
-baseurl: /{{REPO}}
+baseurl: "{{BASEURL}}"
 lang: en
 repository: {{OWNER}}/{{REPO}}
 repository_url: https://github.com/{{OWNER}}/{{REPO}}
@@ -14,11 +14,10 @@ wordmark: "{{WORDMARK}}"
 wordmark_url: "{{WORDMARK_URL}}"
 eyebrow: "{{EYEBROW}}"          # short product family label, e.g. design:os
 logo: "{{LOGO_PATH}}"          # a real capture under docs/images/
-nav:                        # one entry per Markdown page under docs/, in reading order
-  - { title: Deep dive, url: /deep-dive.html }
+nav: []                     # one entry per Markdown page in this folder, in reading order, such as
+                            #   - { title: Deep dive, url: /deep-dive.html }   for deep-dive.md
 footer:
   - { title: GitHub, url: "https://github.com/{{OWNER}}/{{REPO}}" }
-  - { title: License, url: "https://github.com/{{OWNER}}/{{REPO}}/blob/main/LICENSE" }
 plugins:
   - jekyll-seo-tag
   - jekyll-sitemap

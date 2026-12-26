@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import unittest
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
@@ -129,6 +130,64 @@ class OptionalArguments(ScriptCase):
                 self.assertEqual(proc.returncode, 2)
                 self.assertIn("--wordmark-url", proc.stderr)
                 self.assertNotIn("Traceback", proc.stderr)
+
+
+class AddressesAndNextSteps(ScriptCase):
+    def scaffold(self, *args: str, repo: str = "demo", out: str = "docs", cwd=None):
+        proc = self.run_script(PAGES, "--owner", "alice", "--repo", repo, "--out-dir", out, *args, cwd=cwd or self.repo)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return proc.stdout
+
+    def site_text(self, folder: str = "docs") -> str:
+        files = ("index.html", "_config.yml", "robots.txt", "sitemap.xml", "llms.txt")
+        return "\n".join((self.repo / folder / f).read_text(encoding="utf-8") for f in files)
+
+    def test_user_site_is_served_from_the_domain_root(self) -> None:
+        for repo in ("alice.github.io", "Alice.GitHub.io"):
+            with self.subTest(repo=repo):
+                stdout = self.scaffold("--force", repo=repo)
+                self.git_remote(f"https://github.com/alice/{repo}")
+                text = self.site_text()
+                self.assertNotRegex(text, r"(?i)alice\.github\.io/alice\.github\.io")
+                self.assertIn('<link rel="canonical" href="https://alice.github.io/">', text)
+                self.assertRegex(text, r'(?m)^baseurl: ""')
+                self.assertRegex(stdout, r"Site URL: https://alice\.github\.io/\s")
+                self.write("README.md", "# Demo\n")
+                gates = json.loads(self.run_script("seo-aeo-geo-harness.py", "--json", cwd=self.repo).stdout)[0]["gates"]
+                for gate in gates[5:]:
+                    self.assertNotIn("served from", " ".join(gate["issues"]))
+                    self.assertNotIn("expected https", " ".join(gate["issues"]))
+
+    def test_project_site_keeps_its_folder(self) -> None:
+        self.scaffold()
+        text = self.site_text()
+        self.assertIn('<link rel="canonical" href="https://alice.github.io/demo/">', text)
+        self.assertIn("https://alice.github.io/demo/llms.txt", text)
+        self.assertIn("Sitemap: https://alice.github.io/demo/sitemap.xml", text)
+        self.assertRegex(text, r'(?m)^baseurl: "/demo"')
+
+    def test_menu_and_footer_only_link_pages_that_exist(self) -> None:
+        self.scaffold()
+        config = re.sub(r"(?m)(^|\s)#.*$", "", (self.repo / "docs/_config.yml").read_text(encoding="utf-8"))
+        self.assertRegex(config, r"(?m)^nav: \[\]")
+        for target in re.findall(r"url: (/[^\s}]*)", config):
+            self.assertTrue((self.repo / "docs" / target.lstrip("/")).exists(), target)
+        self.assertNotIn("/blob/", config)
+
+    def test_enable_command_uses_a_folder_github_pages_accepts(self) -> None:
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
+        self.assertIn("'source[path]=/docs'", self.scaffold())
+        self.assertIn("'source[path]=/'", self.scaffold(out="."))
+        for out in ("site", "packages/web/docs"):
+            with self.subTest(out=out):
+                stdout = self.scaffold(out=out)
+                self.assertNotIn("source[path]", stdout)
+                self.assertIn("only from / or /docs", stdout)
+        (self.repo / "packages").mkdir(exist_ok=True)
+        self.assertIn("'source[path]=/docs'", self.scaffold(out="../docs", cwd=self.repo / "packages"))
+
+    def test_printed_git_command_survives_a_folder_with_a_space(self) -> None:
+        self.assertIn("git add 'my docs' &&", self.scaffold(out="my docs"))
 
 
 class NamesGitHubWouldRefuse(ScriptCase):

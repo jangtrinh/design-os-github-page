@@ -28,6 +28,7 @@ from pathlib import Path
 import html as html_lib
 from typing import Any, Dict, List, Optional, Tuple
 
+from cli_output import emit
 from pages_site_gates import SITE_GATE_IDS, llms_subject_issues, site_gates
 
 
@@ -354,14 +355,14 @@ def main() -> int:
         render_html_report(results, Path(args.html_report).resolve())
 
     if args.json:
-        print(json.dumps(results, indent=2))
+        emit(json.dumps(results, indent=2))
     else:
         for r in results:
-            print(f"=== {r['target']} -> {verdict_line(r['gates'])} ===")
+            emit(f"=== {r['target']} -> {verdict_line(r['gates'])} ===")
             for g in r["gates"]:
-                print(f"  [{gate_status(g)}] {g['id']}: {g['summary']}")
+                emit(f"  [{gate_status(g)}] {g['id']}: {g['summary']}")
                 for iss in g["issues"]:
-                    print(f"         - {iss}")
+                    emit(f"         - {iss}")
 
     return 0 if all(r["passed"] for r in results) else 1
 

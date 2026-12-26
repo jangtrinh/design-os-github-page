@@ -26,6 +26,7 @@ import re
 import sys
 from pathlib import Path
 
+from cli_output import emit
 from file_writer import FileWriter
 
 ECOSYSTEM_TABLE = """| Engine | Live Docs | Repository | Layer |
@@ -973,7 +974,7 @@ def ensure_hero_image(out: FileWriter, root: Path, cfg: dict) -> None:
     if src.is_file():
         out.bytes(target, src.read_bytes())
     else:
-        print(f"Missing hero image: add {cfg['hero_image']} (README.md and the Codex manifest point to it)")
+        emit(f"Missing hero image: add {cfg['hero_image']} (README.md and the Codex manifest point to it)")
 
 
 def render_readme(slug: str, skill_slug: str, cfg: dict) -> str:
@@ -1347,8 +1348,8 @@ def main() -> int:
 
     out = FileWriter(root, force=args.force, dry_run=args.dry_run)
     scaffold_repo(out, slug, readme=not args.no_readme, replace_readme=args.write_readme)
-    print(f"AI-Ready Delivery Package for {slug} at {root}")
-    print(out.report())
+    emit(f"AI-Ready Delivery Package for {slug} at {root}")
+    emit(out.report())
     return 0
 
 

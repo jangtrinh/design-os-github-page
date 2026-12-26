@@ -6,17 +6,17 @@
 <title>{{NAME}}: {{TAGLINE}}</title>
 <meta name="description" content="{{META_DESCRIPTION}}">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-<link rel="canonical" href="https://{{OWNER}}.github.io/{{REPO}}/">
-<link rel="alternate" type="text/plain" href="https://{{OWNER}}.github.io/{{REPO}}/llms.txt" title="LLM documentation">
+<link rel="canonical" href="{{SITE_URL}}">
+<link rel="alternate" type="text/plain" href="{{SITE_URL}}llms.txt" title="LLM documentation">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{NAME}}: {{TAGLINE}}">
 <meta property="og:description" content="{{META_DESCRIPTION}}">
-<meta property="og:url" content="https://{{OWNER}}.github.io/{{REPO}}/">
-<meta property="og:image" content="https://{{OWNER}}.github.io/{{REPO}}/images/cover.png">
+<meta property="og:url" content="{{SITE_URL}}">
+<meta property="og:image" content="{{SITE_URL}}images/cover.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{NAME}}: {{TAGLINE}}">
 <meta name="twitter:description" content="{{META_DESCRIPTION}}">
-<meta name="twitter:image" content="https://{{OWNER}}.github.io/{{REPO}}/images/cover.png">
+<meta name="twitter:image" content="{{SITE_URL}}images/cover.png">
 <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
 <link rel="icon" href="assets/favicon.ico" sizes="any">
@@ -33,7 +33,7 @@
       "@type": "SoftwareSourceCode",
       "name": "{{NAME}}",
       "description": "{{META_DESCRIPTION}}",
-      "url": "https://{{OWNER}}.github.io/{{REPO}}/",
+      "url": "{{SITE_URL}}",
       "codeRepository": "https://github.com/{{OWNER}}/{{REPO}}",
       "author": { "@type": "Person", "name": "{{OWNER}}", "url": "https://github.com/{{OWNER}}" },
       "keywords": "developer tools, cli, library, software architecture"

@@ -34,6 +34,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote
 
+from cli_output import emit
+
 ECOSYSTEM_REPOS = (
     "design-os",
     "design-os-knowledge-builder",
@@ -416,18 +418,18 @@ def main() -> int:
     limit = args.self_check_timeout if args.run_self_check else None
     reports = [verify_repo(r, limit) for r in args.repos]
     if args.json:
-        print(json.dumps(reports, indent=2))
+        emit(json.dumps(reports, indent=2))
     else:
         for rep in reports:
             status = "PASS" if rep["passed"] else "FAIL"
-            print(f"[{status}] {rep['repo']} ({rep['path']})")
+            emit(f"[{status}] {rep['repo']} ({rep['path']})")
             for gname, gres in rep["gates"].items():
                 gstatus = "OK" if gres["passed"] else "FAIL"
-                print(f"  - {gname}: {gstatus}")
+                emit(f"  - {gname}: {gstatus}")
                 for issue in gres["issues"]:
-                    print(f"      * {issue}")
+                    emit(f"      * {issue}")
                 for note in gres["notes"]:
-                    print(f"      note: {note}")
+                    emit(f"      note: {note}")
     return 0 if all(r["passed"] for r in reports) else 1
 
 
