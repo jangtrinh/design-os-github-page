@@ -162,6 +162,15 @@ class OtherFiles(ScriptCase):
         self.assertNotIn("one of the 13 engines", text[1])
 
 
+    def test_profile_template_claims_nothing_and_is_red_until_it_is_filled_in(self) -> None:
+        text = (ROOT / "templates/profile-readme.template.md").read_text(encoding="utf-8")
+        shown = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+        self.assertNotRegex(shown, r"(?i)engineered|precision|according to|zero|verified")
+        for left in (text, README + "{{CLOSING_LINE}}\n"):
+            self.write("README.md", left)
+            self.assertRegex(" ".join(self.gate("G4_AEO_FAQ_INDEX")["issues"]), r"README has \d+ blanks? to fill in")
+
+
 class HandBuiltSite(ScriptCase):
     def test_page_without_blanks_is_unaffected(self) -> None:
         self.git_remote("https://github.com/alice/demo")
