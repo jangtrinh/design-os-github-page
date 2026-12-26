@@ -193,6 +193,11 @@ class AddressesAndNextSteps(ScriptCase):
         self.assertIn("only from / or /docs", self.scaffold(out="sub/docs"))
         self.assertIn("'source[path]=/'", self.scaffold(out="."))
         self.assertIn("'source[path]=/docs'", self.scaffold())
+        alias = self.repo.parent / (self.repo.name + "-alias")
+        alias.symlink_to(self.repo)
+        self.addCleanup(alias.unlink)
+        self.assertIn("'source[path]=/'", self.scaffold(out=str(alias), cwd=alias))
+        self.assertIn("only from / or /docs", self.scaffold(out=str(alias / "sub/docs"), cwd=alias))
         elsewhere = self.repo / "elsewhere"
         elsewhere.mkdir()
         self.assertIn("'source[path]=/docs'", self.scaffold(out=str(self.repo / "docs"), cwd=elsewhere))
