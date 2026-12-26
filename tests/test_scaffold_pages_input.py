@@ -118,8 +118,12 @@ class OptionalArguments(ScriptCase):
         for expected in ("<title>Demo: Demo: deterministic", 'href="https://github.com/alice">ALICE<', ">Tool · Demo<"):
             self.assertIn(expected, page)
 
+    def test_name_made_of_dashes_falls_back_to_the_repository(self) -> None:
+        self.run_script(PAGES, "--owner", "alice", "--repo=---", "--out-dir", self.repo / "docs")
+        self.assertIn("<title>---: ", (self.repo / "docs/index.html").read_text(encoding="utf-8"))
+
     def test_wordmark_url_must_be_a_web_address(self) -> None:
-        for url in ("javascript:alert(1)", "https://a.example/\nx", "/home", "https:///home", "https://[broken"):
+        for url in ("javascript:alert(1)", "https://a.example/\nx", "/home", "https:///home", "https://:80", "https://a.example:port", "https://[broken"):
             with self.subTest(url=url):
                 proc = self.scaffold("--wordmark-url", url)
                 self.assertEqual(proc.returncode, 2)

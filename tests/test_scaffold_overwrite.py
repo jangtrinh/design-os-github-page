@@ -47,7 +47,7 @@ class DeliveryScaffolder(ScriptCase):
 
     def test_version_comes_from_a_bundled_manifest_or_the_package(self) -> None:
         for rel, text in (("bundles/claude-code/.claude-plugin/plugin.json", '{"version": "2.1.0"}'), ("package.json", '{"version": "0.4.1"}'),
-                          ("pyproject.toml", '[project]\nname = "x"\nversion = "0.2.0"\n[tool.y]\nversion = "9"\n')):
+                          ("pyproject.toml", '[project] # x\nname = "x"\nversion = "0.2.0"\n[tool.y]\nversion = "9"\n')):
             with self.subTest(rel=rel):
                 source = self.write(rel, text)
                 self.write(".codex-plugin/plugin.json", '{"version": "  "}')
@@ -69,6 +69,16 @@ class DeliveryScaffolder(ScriptCase):
         (self.repo / "commands/doctor.md").symlink_to(notes)
         self.scaffold("--force")
         self.assertEqual(self.read("notes.md"), "mine\n")
+
+    def test_linked_files_are_not_offered_to_force(self) -> None:
+        (self.tmp / "shared").mkdir()
+        (self.tmp / "shared/doctor.md").write_text("theirs", encoding="utf-8")
+        (self.repo / "commands").symlink_to(self.tmp / "shared")
+        (self.repo / "prompts").symlink_to("prompts")
+        proc = self.scaffold()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        for rel in ("commands/doctor.md", "prompts/doctor.md"):
+            self.assertIn(f"always kept: {rel}", proc.stdout)
 
     def test_symlinks_and_folders_are_left_alone(self) -> None:
         outside = self.tmp / "outside.md"

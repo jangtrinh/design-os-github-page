@@ -85,9 +85,10 @@ def one_line(value):
 def is_web_address(url):
     try:
         parts = urlsplit(url)
+        parts.port  # raises when the port is not a number
     except ValueError:
         return False
-    return parts.scheme in ("http", "https") and bool(parts.netloc) and not re.search(r"\s", url)
+    return parts.scheme in ("http", "https") and bool(parts.hostname) and not re.search(r"\s", url)
 
 def main():
     parser = argparse.ArgumentParser(description="Scaffold an author-grade GitHub Pages site for any repository.")
@@ -116,7 +117,7 @@ def main():
             f"--repo {repo!r} is not a GitHub repository name (letters, digits, '.', '-' and '_'). "
             "Put the display name, with spaces or accents, in --name"
         )
-    name = one_line(args.name) or repo.replace("-", " ").title()
+    name = one_line(args.name) or one_line(repo.replace("-", " ")).title() or repo
     category = one_line(args.category) or "Tool"
     tagline = one_line(args.tagline) or f"{name}: deterministic tool for developers."
     desc = one_line(args.desc) or f"{name}: a local toolchain for this repository. FREE."

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Dict, List
 
@@ -12,7 +11,7 @@ class FileWriter:
 
     An existing file that differs from the template is kept. `force` replaces it, except
     files written with `write_once`: a licence or a changelog is never the template's to replace.
-    Symlinks, folders and anything outside `root` are never written to.
+    Folders, symlinks and files below a symlinked folder are never written to.
     """
 
     def __init__(self, root: Path, force: bool = False, dry_run: bool = False) -> None:
@@ -24,10 +23,10 @@ class FileWriter:
         }
 
     def bytes(self, path: Path, data: bytes, replace: bool = False, write_once: bool = False, executable: bool = False) -> None:
-        if not os.path.lexists(path):
-            outcome = "created"
-        elif not path.is_file():
+        if self._off_limits(path):
             outcome = "always kept"
+        elif not path.exists():
+            outcome = "created"
         elif path.read_bytes() == data:
             outcome = "unchanged"
         elif write_once:
@@ -42,15 +41,17 @@ class FileWriter:
 
     def amend(self, path: Path, text: str) -> None:
         """Write a file whose existing content is still inside `text`."""
-        self._write(path, text.encode("utf-8"), "amended")
+        self._write(path, text.encode("utf-8"), "always kept" if self._off_limits(path) else "amended")
+
+    def _off_limits(self, path: Path) -> bool:
+        """A folder, a symlink, or anything below a symlinked folder."""
+        depth = len(path.relative_to(self.root).parts)
+        return path.is_dir() or any(p.is_symlink() for p in (path, *path.parents)[:depth])
 
     def _write(self, path: Path, data: bytes, outcome: str) -> bool:
         """Log the outcome and write the file if the outcome asks for it. True when it was written."""
-        writes = outcome in ("created", "overwritten", "amended")
-        if writes and (path.is_symlink() or self.root.resolve() not in path.resolve().parents):
-            writes, outcome = False, "always kept"
         self.log[outcome].append(path.relative_to(self.root).as_posix())
-        if not writes or self.dry_run:
+        if self.dry_run or outcome not in ("created", "overwritten", "amended"):
             return False
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
