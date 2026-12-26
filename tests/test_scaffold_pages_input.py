@@ -13,7 +13,7 @@ from support import ScriptCase
 PAGES = "scaffold-repo-pages.py"
 NAME = 'Bộ "KV" & <b>Bold</b>'
 TAGLINE = "Say \"hi\" </script><script>window.pwned=1</script> it's {{OWNER}}"
-DESC = 'Line one: # not a comment\n"two" \\ back {{ site.title }}'
+DESC = 'Line one: # not a comment\n"two" \\ back {{ site.title }} </script>'
 
 
 class Page(HTMLParser):

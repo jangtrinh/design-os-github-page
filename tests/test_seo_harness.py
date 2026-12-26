@@ -143,6 +143,12 @@ class SiteGates(HarnessCase):
         proc = self.run_script(HARNESS, "--owner", "Alice", cwd=self.repo)
         self.assertEqual(proc.returncode, 0, proc.stdout)
 
+    def test_host_case_does_not_matter_but_path_case_does(self) -> None:
+        self.edit("docs/index.html", "https://alice.github.io/", "https://Alice.GitHub.io/")
+        self.assertEqual(self.run_script(HARNESS, cwd=self.repo).returncode, 0)
+        self.edit("docs/index.html", "https://Alice.GitHub.io/demo/", "https://alice.github.io/Demo/")
+        self.assert_red(self.CANONICAL, "https://alice.github.io/Demo/")
+
     def test_user_site_repository_lives_at_the_host_root(self) -> None:
         self.git_remote("https://github.com/alice/alice.github.io")
         self.set_gh([gh_repo("alice.github.io"), gh_repo("demo")])
