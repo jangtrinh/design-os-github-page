@@ -17,9 +17,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import posixpath
 import re
 import subprocess
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -67,10 +69,36 @@ def blank_fields(data: dict, fields: tuple[str, ...]) -> list[str]:
     return [f for f in fields if not (isinstance(data.get(f), str) and data[f].strip())]
 
 
-def missing_path_issue(root: Path, rel: str, field: str, value: object) -> list[str]:
-    if isinstance(value, str) and value and not value.startswith(("http://", "https://")) and not (root / value).exists():
-        return [f"{rel}: {field} points to {value}, which does not exist"]
+def has_scheme(address: str) -> bool:
+    return re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", address) is not None
+
+
+def is_inside(root: Path, path: Path) -> bool:
+    resolved = path.resolve()
+    return resolved == root or root in resolved.parents
+
+
+def path_issue(root: Path, rel: str, field: str, value: object, wants_folder: bool) -> list[str]:
+    if not isinstance(value, str) or not value or has_scheme(value):
+        return []
+    path = root / value
+    if not is_inside(root, path):
+        return [f"{rel}: {field} points to {value}, which is outside the repository"]
+    if not (path.is_dir() if wants_folder else path.is_file()):
+        return [f"{rel}: {field} points to {value}, which is not a {'folder' if wants_folder else 'file'} in this repository"]
     return []
+
+
+def local_source(data: dict, entry: dict) -> object:
+    """The folder a marketplace entry installs from, or None when it comes from another repository."""
+    source = entry.get("source")
+    if isinstance(source, dict):
+        return source.get("path") if source.get("source", "local") == "local" else None
+    metadata = data.get("metadata")
+    plugin_root = metadata.get("pluginRoot") if isinstance(metadata, dict) else None
+    if isinstance(source, str) and isinstance(plugin_root, str) and not has_scheme(source):
+        return posixpath.join(plugin_root, source)
+    return source
 
 
 def marketplace_issues(root: Path, rel: str, data: dict, plugin_names: set[str]) -> list[str]:
@@ -79,14 +107,12 @@ def marketplace_issues(root: Path, rel: str, data: dict, plugin_names: set[str])
     entries = [p for p in listed if isinstance(p, dict)] if isinstance(listed, list) else []
     if not entries:
         return issues + [f"{rel}: lists no plugins"]
-    offered = {str(p.get("name")) for p in entries}
+    offered = {p["name"] for p in entries if not blank_fields(p, ("name",))}
+    issues += [f"{rel}: lists a plugin without a name" for p in entries if blank_fields(p, ("name",))]
     for name in sorted(plugin_names - offered):
-        issues.append(f"{rel}: does not offer {name}, only {', '.join(sorted(offered))}")
+        issues.append(f"{rel}: does not offer {name}, only {', '.join(sorted(offered)) or 'unnamed plugins'}")
     for entry in entries:
-        source = entry.get("source")
-        path = source.get("path") if isinstance(source, dict) else source
-        if isinstance(path, str) and path.startswith("."):
-            issues += missing_path_issue(root, rel, "source", path)
+        issues += path_issue(root, rel, "source", local_source(data, entry), wants_folder=True)
     return issues
 
 
@@ -116,9 +142,9 @@ def gate_d1_plugin_manifests(root: Path) -> tuple[bool, list[str]]:
 
     codex = plugins.get(CODEX_PLUGIN, {})
     interface = codex.get("interface")
-    issues += missing_path_issue(root, CODEX_PLUGIN, "skills", codex.get("skills"))
+    issues += path_issue(root, CODEX_PLUGIN, "skills", codex.get("skills"), wants_folder=True)
     if isinstance(interface, dict):
-        issues += missing_path_issue(root, CODEX_PLUGIN, "logo", interface.get("logo"))
+        issues += path_issue(root, CODEX_PLUGIN, "logo", interface.get("logo"), wants_folder=False)
     return len(issues) == 0, issues
 
 
@@ -172,27 +198,67 @@ def gate_d3_trust_governance(root: Path) -> tuple[bool, list[str]]:
     return len(issues) == 0, issues
 
 
-def without_code(text: str) -> str:
-    """README text minus fenced blocks and inline code, where a link or an image is only an example."""
-    return re.sub(r"`[^`\n]*`", "", re.sub(r"(?ms)^```.*?^```", "", text))
+FENCE_RE = re.compile(r"[ \t>]*(?:[-*+]\s+|\d+[.)]\s+)?(`{3,}|~{3,})(.*)")
+INLINE_CODE_RE = re.compile(r"(?s)(?<!`)(`+)(?!`)(?:(?!\n\s*\n).)+?(?<!`)\1(?!`)")
+# (address "title"), where the address is <in brackets> or holds balanced parentheses.
+TARGET = r"""\(\s*(<[^<>\n]*>|(?:[^\s()<]|\((?:[^\s()]|\([^\s()]*\))*\))+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)"""
+IMAGE_RE = re.compile(r"!\[[^\]]*\]" + TARGET)
+LINK_RE = re.compile(r"\]" + TARGET)
+HTML_TAG_RE = re.compile(r"""(?i)<(?:a|img)\s(?:[^>"']|"[^"]*"|'[^']*')*>""")
 
 
-def local_target(root: Path, link: str) -> Path | None:
-    """The file a README link or image points to, or None when it leaves the repository's files."""
-    # Markdown allows a title after the address: (cover.png "The cover")
-    address = re.sub(r"\s+[\"'(].*$", "", link.strip()).strip("<>")
-    if not address or address.startswith(("#", "//", "../")) or re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", address):
+def prose_only(text: str) -> str:
+    """README text minus code and HTML comments, where a link or an image is only an example."""
+    lines: list[str] = []
+    fence = ""
+    for line in text.splitlines():
+        mark = FENCE_RE.match(line)
+        if fence:
+            if mark and mark.group(1).startswith(fence) and not mark.group(2).strip():
+                fence = ""
+        elif mark and "`" not in mark.group(2):
+            fence = mark.group(1)
+        else:
+            lines.append(line)
+    return re.sub(r"(?s)<!--.*?-->", "", INLINE_CODE_RE.sub("", "\n".join(lines)))
+
+
+class TagAddresses(HTMLParser):
+    """The href of every <a> and the src of every <img>."""
+
+    def __init__(self, prose: str) -> None:
+        super().__init__()
+        self.found: dict[str, list[str]] = {"a": [], "img": []}
+        self.feed("".join(HTML_TAG_RE.findall(prose)))
+        self.close()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        address = dict(attrs).get({"a": "href", "img": "src"}[tag])
+        if address:
+            self.found[tag].append(address.strip())
+
+
+def readme_addresses(text: str) -> tuple[list[str], list[str]]:
+    """Every link and every image address in a README."""
+    prose = prose_only(text)
+    tags = TagAddresses(prose).found
+    images = IMAGE_RE.findall(prose)
+    links = LINK_RE.findall(IMAGE_RE.sub("", prose))
+    return [a.strip("<>") for a in links] + tags["a"], [a.strip("<>") for a in images] + tags["img"]
+
+
+def local_target(root: Path, address: str) -> Path | None:
+    """The file a README address points to, or None when GitHub serves it from somewhere else."""
+    if not address or address.startswith(("#", "//")) or has_scheme(address):
         return None
-    return root / unquote(address.split("#")[0].split("?")[0]).lstrip("/")
+    path = posixpath.normpath(unquote(address.split("#")[0].split("?")[0]).lstrip("/"))
+    # GitHub shows the README at <repo>/blob/<branch>/, so ../../issues is the repository's issue list.
+    return None if path.startswith("../../") else root / path
 
 
 def broken_local_links(root: Path, text: str) -> list[str]:
-    prose = without_code(text)
-    links = re.findall(r"(?<!!)\[[^\]]*\]\(([^)]+)\)", prose) + re.findall(r'<a\s[^>]*?href=["\']([^"\']+)["\']', prose)
-    # An image inside a link, [![badge](a)](b), leaves "](b)" behind.
-    links += re.findall(r"\)\]\(([^)]+)\)", prose)
-    targets = {link: local_target(root, link) for link in links}
-    return sorted(link for link, target in targets.items() if target is not None and not target.exists())
+    targets = {link: local_target(root, link) for link in readme_addresses(text)[0]}
+    return sorted(link for link, path in targets.items() if path is not None and not (path.exists() and is_inside(root, path)))
 
 
 def gate_d4_readme_12_sections(root: Path) -> tuple[bool, list[str]]:
@@ -245,21 +311,18 @@ def gate_d5_image_paths_valid(root: Path) -> tuple[bool, list[str]]:
     if not readme_path.is_file():
         return False, ["missing README.md"]
     text = readme_path.read_text(encoding="utf-8")
-    stripped = without_code(text)
-    html_imgs = re.findall(r'<img\s+[^>]*src=["\']([^"\']+)["\']', stripped)
-    md_imgs = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", stripped)
-    all_imgs = html_imgs + md_imgs
+    all_imgs = readme_addresses(text)[1]
     if not all_imgs:
         issues.append("README.md has no images")
     local_imgs = [
         src for src in all_imgs
-        if not src.startswith(("http://", "https://", "data:"))
+        if not src.startswith("//") and not has_scheme(src)
     ]
     if not local_imgs:
         issues.append("README.md has no local hero/specimen image")
     for src in local_imgs:
         target = local_target(root, src)
-        if target is None or not target.is_file():
+        if target is None or not target.is_file() or not is_inside(root, target):
             issues.append(f"broken local image in README.md: {src}")
     return len(issues) == 0, issues
 

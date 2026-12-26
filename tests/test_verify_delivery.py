@@ -65,6 +65,31 @@ class DeliveryVerifier(ScriptCase):
             {"name": "local", "plugins": [{"name": "design-os-github-page", "source": "./bundles/claude-code"}]}))
         self.assertEqual(self.verify()["D1_PLUGIN_MANIFESTS"]["issues"], [])
 
+    def test_paths_that_leave_the_repository_or_are_the_wrong_kind(self) -> None:
+        codex = json.loads((self.repo / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
+        for field, value in (("logo", "/etc/hosts"), ("logo", "./"), ("skills", "../"), ("skills", "./README.md")):
+            with self.subTest(field=field, value=value):
+                changed = {**codex, "interface": {**codex["interface"]}}
+                (changed["interface"] if field == "logo" else changed)[field] = value
+                self.write(".codex-plugin/plugin.json", json.dumps(changed))
+                self.assert_red("D1_PLUGIN_MANIFESTS", value)
+
+    def test_marketplace_source_without_a_dot_and_entry_without_a_name(self) -> None:
+        name = "design-os-github-page"
+        for plugins, needle in (([{"name": name, "source": "bundles/gone"}], "bundles/gone"), ([{}], "without a name"), ([{"name": name, "source": ".."}], "..")):
+            with self.subTest(needle=needle):
+                self.write(".claude-plugin/marketplace.json", json.dumps({"name": "m", "plugins": plugins}))
+                self.assert_red("D1_PLUGIN_MANIFESTS", needle)
+
+    def test_marketplace_sources_that_are_somewhere_else(self) -> None:
+        name = "design-os-github-page"
+        for extra, source in (({}, {"source": "git-subdir", "url": "https://github.com/alice/x.git", "path": "plugins/x"}), ({}, "https://github.com/alice/x.git"),
+                              ({"metadata": {"pluginRoot": "./bundles"}}, "claude-code")):
+            with self.subTest(source=source):
+                (self.repo / "bundles/claude-code").mkdir(parents=True, exist_ok=True)
+                self.write(".claude-plugin/marketplace.json", json.dumps({"name": "m", **extra, "plugins": [{"name": name, "source": source}]}))
+                self.assertEqual(self.verify()["D1_PLUGIN_MANIFESTS"]["issues"], [])
+
     def test_logo_without_a_file(self) -> None:
         self.edit(".codex-plugin/plugin.json", "./docs/images/cover.png", "./docs/images/gone.png")
         self.assert_red("D1_PLUGIN_MANIFESTS", "gone.png")
@@ -77,6 +102,34 @@ class DeliveryVerifier(ScriptCase):
     def test_broken_local_link_in_readme(self) -> None:
         (self.repo / "docs/cookbook.md").rename(self.repo / "docs/recipes.md")
         self.assert_red("D4_README_12_SECTIONS", "docs/cookbook.md")
+
+    def add_to_readme(self, text: str) -> None:
+        with (self.repo / "README.md").open("a", encoding="utf-8") as readme:
+            readme.write(f"\n{text}\n")
+
+    def test_links_that_leave_the_repository(self) -> None:
+        (self.tmp / "sibling.txt").write_text("x", encoding="utf-8")
+        for link in ("../sibling.txt", "./../sibling.txt", "%2e%2e/sibling.txt"):
+            with self.subTest(link=link):
+                self.add_to_readme(f"[x]({link})")
+                self.assert_red("D4_README_12_SECTIONS", link)
+
+    def test_html_links_and_images_are_read_as_html(self) -> None:
+        self.add_to_readme('<A data-href="LICENSE" HREF="gone.md">x</A> <IMG alt="x" SRC="gone.png" data-src="LICENSE">')
+        self.assert_red("D4_README_12_SECTIONS", "gone.md")
+        self.assert_red("D5_IMAGE_PATHS_VALID", "gone.png")
+
+    def test_markdown_that_is_not_a_link(self) -> None:
+        self.write("docs/guide(v2).md", "x")
+        self.write("docs/guide (v3).md", "x")
+        self.add_to_readme("[a](docs/guide(v2).md) [b](<docs/guide (v3).md>)\n<!-- [old](gone1.md) ![old](gone1.png) -->\n"
+                           "``[x](gone2.md)``\n\n- item\n\n  ```md\n  [x](gone3.md)\n  ```\n\n~~~md\n[x](gone4.md)\n~~~\n\n"
+                           "````md\n```bash\nls\n```\n[x](gone5.md)\n````")
+        gates = self.verify()
+        self.assertEqual(gates["D4_README_12_SECTIONS"]["issues"], [])
+        self.assertEqual(gates["D5_IMAGE_PATHS_VALID"]["issues"], [])
+        self.add_to_readme("[x](gone6.md)")
+        self.assert_red("D4_README_12_SECTIONS", "gone6.md")
 
     def test_links_github_resolves_are_accepted(self) -> None:
         self.write("docs/my notes.md", "x")
