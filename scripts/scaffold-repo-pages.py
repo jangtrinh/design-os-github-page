@@ -117,8 +117,10 @@ def fill_in_step(out_dir):
 
 def branch_folder(out_dir):
     """`out_dir` as GitHub Pages names a branch folder, or None: it serves only / and /docs of a repository."""
-    folder = Path(out_dir)
-    repository = next((p for p in (folder, *folder.parents) if (p / ".git").exists()), folder.parent)
+    folder, here = Path(out_dir), Path.cwd()
+    # Before `git init` the repository is taken to be the current folder, or the one that holds out_dir.
+    guess = here if here in (folder, *folder.parents) else folder.parent
+    repository = next((p for p in (folder, *folder.parents) if (p / ".git").exists()), guess)
     return {".": "/", "docs": "/docs"}.get(folder.relative_to(repository).as_posix())
 
 

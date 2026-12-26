@@ -188,6 +188,18 @@ class AddressesAndNextSteps(ScriptCase):
         (self.repo / "packages").mkdir(exist_ok=True)
         self.assertIn("'source[path]=/docs'", self.scaffold(out="../docs", cwd=self.repo / "packages"))
 
+    def test_folder_is_judged_from_here_before_git_init(self) -> None:
+        self.assertIn("only from / or /docs", self.scaffold(out="sub/docs"))
+        self.assertIn("'source[path]=/'", self.scaffold(out="."))
+        self.assertIn("'source[path]=/docs'", self.scaffold())
+        elsewhere = self.repo / "elsewhere"
+        elsewhere.mkdir()
+        self.assertIn("'source[path]=/docs'", self.scaffold(out=str(self.repo / "docs"), cwd=elsewhere))
+
+    def test_page_does_not_count_the_repository_in_the_family(self) -> None:
+        self.scaffold()
+        self.assertNotIn("Other tools from the DESIGN:OS family", self.site_text())
+
     def test_printed_git_command_survives_a_folder_with_a_space(self) -> None:
         self.assertIn("git add 'my docs' &&", self.scaffold(out="my docs"))
 
