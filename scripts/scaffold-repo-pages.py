@@ -20,7 +20,10 @@ Pass --force to replace them, or --dry-run to print the plan without writing.
 """
 
 import argparse
+import html
+import json
 import os
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -32,14 +35,50 @@ def get_templates_dir():
     script_dir = os.path.dirname(os.path.abspath(__file__))
     return os.path.normpath(os.path.join(script_dir, "..", "templates"))
 
+# GitHub's own rules, so every address built from these is safe in HTML, XML and YAML.
+OWNER_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,38}")
+REPO_RE = re.compile(r"(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}")
+TOKEN_RE = re.compile(r"\{\{([A-Z_]+)\}\}")
+JSON_LD_RE = re.compile(r'(<script type="application/ld\+json">.*?</script>)', re.DOTALL)
+RAW_TOKENS = {"BMC_SCRIPT"}  # markup built below, with its id already escaped
+
+
+def in_quotes(value):
+    """The value inside a JSON or double-quoted YAML string."""
+    return json.dumps(value, ensure_ascii=False)[1:-1]
+
+
+def in_json_ld(value):
+    return in_quotes(value).replace("<", "\\u003c")
+
+
+def fill(text, replacements, escape):
+    """Replace each {{TOKEN}} once. Values are never scanned again, and Liquid's {{ site.x }} is left alone."""
+    def value(match):
+        key = match.group(1)
+        return replacements[key] if key in RAW_TOKENS else escape(replacements[key])
+
+    return TOKEN_RE.sub(value, text)
+
+
+def render(name, text, replacements):
+    if name.endswith(".html"):
+        parts = JSON_LD_RE.split(text)
+        return "".join(fill(part, replacements, in_json_ld if i % 2 else html.escape) for i, part in enumerate(parts))
+    if name.endswith(".yml"):
+        return fill(text, replacements, in_quotes)
+    if name.endswith(".xml"):
+        return fill(text, replacements, html.escape)
+    return fill(text, replacements, str)
+
+
 def render_file(out, src_path, dst_path, replacements):
-    with open(src_path, "r", encoding="utf-8") as f:
-        content = f.read()
-    
-    for key, val in replacements.items():
-        content = content.replace(f"{{{{{key}}}}}", str(val))
-    
-    out.text(Path(dst_path), content)
+    text = Path(src_path).read_text(encoding="utf-8")
+    out.text(Path(dst_path), render(os.path.basename(src_path), text, replacements))
+
+
+def one_line(value):
+    return " ".join(value.split())
 
 def main():
     parser = argparse.ArgumentParser(description="Scaffold an author-grade GitHub Pages site for any repository.")
@@ -61,18 +100,25 @@ def main():
 
     owner = args.owner.strip()
     repo = args.repo.strip()
-    name = args.name.strip() if args.name else repo.replace("-", " ").title()
-    category = args.category.strip()
-    tagline = args.tagline.strip() if args.tagline else f"{name}: deterministic tool for developers."
-    desc = args.desc.strip() if args.desc else f"{name}: a local toolchain for this repository. FREE."
+    if not OWNER_RE.fullmatch(owner):
+        parser.error(f"--owner {owner!r} is not a GitHub account name (letters, digits and hyphens)")
+    if not REPO_RE.fullmatch(repo):
+        parser.error(
+            f"--repo {repo!r} is not a GitHub repository name (letters, digits, '.', '-' and '_'). "
+            "Put the display name, with spaces or accents, in --name"
+        )
+    name = one_line(args.name) if args.name else repo.replace("-", " ").title()
+    category = one_line(args.category)
+    tagline = one_line(args.tagline) if args.tagline else f"{name}: deterministic tool for developers."
+    desc = one_line(args.desc) if args.desc else f"{name}: a local toolchain for this repository. FREE."
     bmc_id = args.bmc.strip()
-    wordmark = args.wordmark.strip() if args.wordmark else owner.upper()
+    wordmark = one_line(args.wordmark) if args.wordmark else owner.upper()
     wordmark_url = args.wordmark_url.strip() if args.wordmark_url else f"https://github.com/{owner}"
     out_dir = os.path.abspath(args.out_dir)
 
     bmc_script = ""
     if bmc_id:
-        bmc_script = f'<script data-name="BMC-Widget" data-cfasync="false" src="https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js" data-id="{bmc_id}" data-description="Support me on Buy me a coffee!" data-message="" data-color="#fca849" data-position="Right" data-x_margin="18" data-y_margin="18"></script>'
+        bmc_script = f'<script data-name="BMC-Widget" data-cfasync="false" src="https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js" data-id="{html.escape(bmc_id)}" data-description="Support me on Buy me a coffee!" data-message="" data-color="#fca849" data-position="Right" data-x_margin="18" data-y_margin="18"></script>'
 
     now_date = datetime.now().strftime("%Y-%m-%d")
     replacements = {
