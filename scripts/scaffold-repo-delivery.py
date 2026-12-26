@@ -8,15 +8,24 @@ delivery package for any DESIGN:OS repository:
   3. Diagnostics & self-check (commands/doctor.md, prompts/doctor.md, scripts/self_check.py)
   4. 5-tab GitHub trust & governance files (PRIVACY.md, SECURITY.md, CONTRIBUTING.md,
      CODE_OF_CONDUCT.md, CHANGELOG.md, LICENSE, root llms.txt, docs/cookbook.md)
-  5. 12-Section Editorial + AI-Ready README.md (when --write-readme is passed)
+  5. 12-Section Editorial + AI-Ready README.md
+
+Files that already exist are kept and listed. --write-readme replaces an existing
+README.md, --force replaces every generated file, --dry-run only prints the plan.
+SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, CHANGELOG.md, LICENSE, llms.txt and
+docs/cookbook.md are never replaced. A SKILL.md without frontmatter gets one added.
+
+Exit codes: 0 done, 2 the target directory or the repository slug is wrong.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import shutil
+import sys
 from pathlib import Path
+
+from file_writer import FileWriter
 
 ECOSYSTEM_TABLE = """| Engine | Live Docs | Repository | Layer |
 | :--- | :--- | :--- | :--- |
@@ -82,6 +91,7 @@ REPO_CATALOG: dict[str, dict] = {
         "keywords": ["github-pages", "readme-template", "seo", "aeo", "geo", "llms-txt", "claude-plugin", "design-os"],
         "quickstart_cmd": "python3 scripts/verify-repo-delivery.py . && python3 scripts/seo-aeo-geo-harness.py",
         "cli_cmd": "python3 scripts/scaffold-repo-delivery.py --repo-root .",
+        "readiness_cmd": "python3 scripts/scaffold-repo-delivery.py --repo-root . --dry-run",
         "cli_desc": "Scaffold or backfill `.claude-plugin`, `.codex-plugin`, `skills/`, `/doctor`, governance files, and 12-section `README.md`",
         "prompts": [
             "Scaffold a 9-tier editorial GitHub Pages site in docs/ with JSON-LD SoftwareSourceCode + FAQPage schemas and llms.txt.",
@@ -494,16 +504,30 @@ REPO_CATALOG: dict[str, dict] = {
 }
 
 
-def write_json(path: Path, payload: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+PLUGIN_MANIFESTS = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".factory-plugin/plugin.json")
 
 
-def build_plugin_manifests(root: Path, slug: str, cfg: dict, preserve_claude_agents: bool = False) -> None:
+def write_json(out: FileWriter, path: Path, payload: dict) -> None:
+    out.text(path, json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+
+
+def current_version(root: Path) -> str:
+    """The version an existing manifest already carries, so new manifests never disagree with it."""
+    for rel in PLUGIN_MANIFESTS:
+        try:
+            version = json.loads((root / rel).read_text(encoding="utf-8")).get("version")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(version, str) and version:
+            return version
+    return "1.0.0"
+
+
+def build_plugin_manifests(out: FileWriter, root: Path, slug: str, cfg: dict, preserve_claude_agents: bool = False) -> None:
     base_plugin = {
         "name": slug,
         "description": cfg["one_line_hook"],
-        "version": "1.0.0",
+        "version": current_version(root),
         "author": {
             "name": "Jang Trinh",
             "url": "https://github.com/jangtrinh",
@@ -530,9 +554,10 @@ def build_plugin_manifests(root: Path, slug: str, cfg: dict, preserve_claude_age
     }
 
     if not preserve_claude_agents:
-        write_json(root / ".claude-plugin/plugin.json", base_plugin)
-        write_json(root / ".claude-plugin/marketplace.json", base_marketplace)
+        write_json(out, root / ".claude-plugin/plugin.json", base_plugin)
+        write_json(out, root / ".claude-plugin/marketplace.json", base_marketplace)
         write_json(
+            out,
             root / ".agents/plugins/marketplace.json",
             {
                 "name": slug,
@@ -573,12 +598,12 @@ def build_plugin_manifests(root: Path, slug: str, cfg: dict, preserve_claude_age
             "logo": f"./{cfg['hero_image']}",
         },
     }
-    write_json(root / ".codex-plugin/plugin.json", codex_plugin)
-    write_json(root / ".factory-plugin/plugin.json", base_plugin)
-    write_json(root / ".factory-plugin/marketplace.json", base_marketplace)
+    write_json(out, root / ".codex-plugin/plugin.json", codex_plugin)
+    write_json(out, root / ".factory-plugin/plugin.json", base_plugin)
+    write_json(out, root / ".factory-plugin/marketplace.json", base_marketplace)
 
 
-def ensure_skill(root: Path, slug: str, cfg: dict) -> str:
+def ensure_skill(out: FileWriter, root: Path, slug: str, cfg: dict) -> str:
     skills_dir = root / "skills"
     existing = sorted(skills_dir.glob("*/SKILL.md")) if skills_dir.is_dir() else []
     if existing:
@@ -593,12 +618,11 @@ def ensure_skill(root: Path, slug: str, cfg: dict) -> str:
                     f'description: "{cfg["one_line_hook"]}"\n'
                     f"---\n\n"
                 )
-                sf.write_text(fm + text, encoding="utf-8")
+                out.amend(sf, fm + text)
         return existing[0].parent.name
 
     skill_slug = cfg["skill_slug"]
     skill_path = root / "skills" / skill_slug / "SKILL.md"
-    skill_path.parent.mkdir(parents=True, exist_ok=True)
     prompts_md = "\n".join(f'- `"{p}"`' for p in cfg["prompts"])
     content = f"""---
 name: {skill_slug}
@@ -639,11 +663,11 @@ Activate this skill when the user asks to:
 - {cfg['when_not'][1]}
 - {cfg['when_not'][2]}
 """
-    skill_path.write_text(content, encoding="utf-8")
+    out.text(skill_path, content)
     return skill_slug
 
 
-def write_doctor_and_self_check(root: Path, slug: str, skill_slug: str, cfg: dict) -> None:
+def write_doctor_and_self_check(out: FileWriter, root: Path, slug: str, skill_slug: str, cfg: dict) -> None:
     doctor_md = f"""---
 description: Diagnose {cfg['display_name']} installation, plugin manifests, skill files, and local verification gates
 allowed-tools: Bash, Read, Glob
@@ -668,12 +692,10 @@ Run a read-only diagnostic check of the `{slug}` installation and repository hea
    - Manifest integrity (`.claude-plugin`, `.codex-plugin`, `.agents/plugins`, `.factory-plugin`)
    - Canonical skill (`skills/{skill_slug}/SKILL.md`)
    - Trust & privacy governance (`PRIVACY.md`, `SECURITY.md`, `LICENSE`)
-   - Domain command readiness (`{cfg['cli_cmd']}`)
+   - Domain command readiness (`{cfg.get('readiness_cmd', cfg['cli_cmd'])}`)
 """
     for rel in ("commands/doctor.md", "prompts/doctor.md"):
-        p = root / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(doctor_md, encoding="utf-8")
+        out.text(root / rel, doctor_md)
 
     self_check_py = f'''#!/usr/bin/env python3
 """self_check.py — Deterministic offline self-check for {slug}."""
@@ -744,13 +766,10 @@ def main() -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 '''
-    sc_path = root / "scripts/self_check.py"
-    sc_path.parent.mkdir(parents=True, exist_ok=True)
-    sc_path.write_text(self_check_py, encoding="utf-8")
-    sc_path.chmod(0o755)
+    out.text(root / "scripts/self_check.py", self_check_py, executable=True)
 
 
-def write_governance_and_cookbook(root: Path, slug: str, skill_slug: str, cfg: dict) -> None:
+def write_governance_and_cookbook(out: FileWriter, root: Path, slug: str, skill_slug: str, cfg: dict) -> None:
     privacy_md = f"""# Privacy Policy (`{slug}`)
 
 `{slug}` (`{cfg['display_name']}`) is a local-first, source-available engineering tool and AI agent skill in the **DESIGN:OS** ecosystem.
@@ -766,12 +785,12 @@ def write_governance_and_cookbook(root: Path, slug: str, skill_slug: str, cfg: d
 
 For privacy or security questions, see [`SECURITY.md`](SECURITY.md) or open an issue on [`jangtrinh/{slug}`](https://github.com/jangtrinh/{slug}).
 """
-    (root / "PRIVACY.md").write_text(privacy_md, encoding="utf-8")
+    out.text(root / "PRIVACY.md", privacy_md)
 
     security_path = root / "SECURITY.md"
-    if not security_path.is_file():
-        security_path.write_text(
-            f"""# Security Policy (`{slug}`)
+    out.text(
+        security_path,
+        f"""# Security Policy (`{slug}`)
 
 ## Supported Versions
 
@@ -788,13 +807,13 @@ For privacy or security questions, see [`SECURITY.md`](SECURITY.md) or open an i
 
 Please report suspected vulnerabilities via [GitHub Security Advisories](https://github.com/jangtrinh/{slug}/security/advisories/new) rather than public issues. We acknowledge reports within 48 hours.
 """,
-            encoding="utf-8",
-        )
+        write_once=True,
+    )
 
     contributing_path = root / "CONTRIBUTING.md"
-    if not contributing_path.is_file():
-        contributing_path.write_text(
-            f"""# Contributing to `{slug}`
+    out.text(
+        contributing_path,
+        f"""# Contributing to `{slug}`
 
 Thank you for contributing to **{cfg['display_name']}** (`DESIGN:OS`).
 
@@ -813,13 +832,13 @@ python3 scripts/self_check.py
 2. **Progressive Context Disclosure**: Keep `skills/{skill_slug}/SKILL.md` concise (~150 lines) and place detailed recipes in `docs/cookbook.md`.
 3. **Conventional Commits**: Use `feat:`, `fix:`, `docs:`, or `chore:` commit prefixes.
 """,
-            encoding="utf-8",
-        )
+        write_once=True,
+    )
 
     coc_path = root / "CODE_OF_CONDUCT.md"
-    if not coc_path.is_file():
-        coc_path.write_text(
-            """# Contributor Covenant Code of Conduct
+    out.text(
+        coc_path,
+        """# Contributor Covenant Code of Conduct
 
 ## Our Pledge
 
@@ -840,13 +859,13 @@ Instances of abusive, harassing, or otherwise unacceptable behavior may be repor
 
 Adapted from the [Contributor Covenant](https://www.contributor-covenant.org), version 2.1.
 """,
-            encoding="utf-8",
-        )
+        write_once=True,
+    )
 
     changelog_path = root / "CHANGELOG.md"
-    if not changelog_path.is_file():
-        changelog_path.write_text(
-            f"""# Changelog (`{slug}`)
+    out.text(
+        changelog_path,
+        f"""# Changelog (`{slug}`)
 
 All notable changes to `{slug}` are documented in this file.
 
@@ -857,24 +876,23 @@ All notable changes to `{slug}` are documented in this file.
 - Added `/doctor` diagnostic command (`commands/doctor.md`, `prompts/doctor.md`) and offline `scripts/self_check.py`.
 - Added 12-Section Editorial `README.md`, `PRIVACY.md`, `docs/cookbook.md`, and 13-engine `DESIGN:OS` ecosystem cross-links.
 """,
-            encoding="utf-8",
-        )
+        write_once=True,
+    )
 
     license_path = root / "LICENSE"
-    if not license_path.is_file():
-        # DESIGN:OS repos ship under PolyForm Shield 1.0.0: free to use and modify,
-        # no resale and no competing products. The license text lives in templates/.
-        shield_text = (Path(__file__).resolve().parents[1] / "templates" / "LICENSE-polyform-shield-1.0.0.md").read_text(encoding="utf-8")
-        license_path.write_text(
-            "Required Notice: Copyright (c) 2026 Jang Trinh (https://github.com/jangtrinh)\n\n" + shield_text,
-            encoding="utf-8",
-        )
+    # DESIGN:OS repos ship under PolyForm Shield 1.0.0: free to use and modify,
+    # no resale and no competing products. The license text lives in templates/.
+    shield_text = (Path(__file__).resolve().parents[1] / "templates" / "LICENSE-polyform-shield-1.0.0.md").read_text(encoding="utf-8")
+    out.text(
+        license_path,
+        "Required Notice: Copyright (c) 2026 Jang Trinh (https://github.com/jangtrinh)\n\n" + shield_text,
+        write_once=True,
+    )
 
     cookbook_path = root / "docs/cookbook.md"
-    cookbook_path.parent.mkdir(parents=True, exist_ok=True)
-    if not cookbook_path.is_file():
-        cookbook_path.write_text(
-            f"""# `{slug}` Prompt & CLI Cookbook
+    out.text(
+        cookbook_path,
+        f"""# `{slug}` Prompt & CLI Cookbook
 
 Copy-paste recipes for **{cfg['display_name']}** (`skills/{skill_slug}/SKILL.md`).
 
@@ -907,20 +925,19 @@ python3 scripts/self_check.py
 {cfg['cli_cmd']}
 ```
 """,
-            encoding="utf-8",
-        )
+        write_once=True,
+    )
 
     llms_path = root / "llms.txt"
     docs_llms = root / "docs/llms.txt"
     site_llms = root / "site/llms.txt"
-    if not llms_path.is_file():
-        if docs_llms.is_file():
-            shutil.copyfile(docs_llms, llms_path)
-        elif site_llms.is_file():
-            shutil.copyfile(site_llms, llms_path)
-        else:
-            llms_path.write_text(
-                f"""# {cfg['display_name']} ({slug})
+    source = next((p for p in (docs_llms, site_llms) if p.is_file()), None)
+    if source is not None:
+        out.bytes(llms_path, source.read_bytes(), write_once=True)
+    else:
+        out.text(
+            llms_path,
+            f"""# {cfg['display_name']} ({slug})
 
 > {cfg['one_line_hook']}
 
@@ -930,18 +947,19 @@ python3 scripts/self_check.py
 - Diagnostics: `python3 scripts/self_check.py` / `/doctor`
 - Privacy Policy: `PRIVACY.md` (Zero telemetry, 100% local execution)
 """,
-                encoding="utf-8",
-            )
+            write_once=True,
+        )
 
 
-def ensure_hero_image(root: Path, cfg: dict) -> None:
+def ensure_hero_image(out: FileWriter, root: Path, cfg: dict) -> None:
     target = root / cfg["hero_image"]
     if target.is_file():
         return
     src = Path(cfg["source_image"])
     if src.is_file():
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, target)
+        out.bytes(target, src.read_bytes())
+    else:
+        print(f"Missing hero image: add {cfg['hero_image']} (README.md and the Codex manifest point to it)")
 
 
 def render_readme(slug: str, skill_slug: str, cfg: dict) -> str:
@@ -1271,27 +1289,28 @@ If `{slug}` saves you time, a star on GitHub helps other engineers and AI agents
 """
 
 
-def scaffold_repo(root: Path, slug: str, write_readme: bool = True) -> None:
-    root = root.resolve()
-    if slug not in REPO_CATALOG:
-        raise ValueError(f"Unknown repository slug {slug!r}; expected one of {sorted(REPO_CATALOG)}")
+def scaffold_repo(out: FileWriter, slug: str, readme: bool = True, replace_readme: bool = False) -> None:
+    root = out.root
     cfg = REPO_CATALOG[slug]
-    ensure_hero_image(root, cfg)
+    ensure_hero_image(out, root, cfg)
     preserve_claude_agents = slug == "design-os-origami"
-    build_plugin_manifests(root, slug, cfg, preserve_claude_agents=preserve_claude_agents)
-    skill_slug = ensure_skill(root, slug, cfg)
-    write_doctor_and_self_check(root, slug, skill_slug, cfg)
-    write_governance_and_cookbook(root, slug, skill_slug, cfg)
-    if write_readme:
-        readme_text = render_readme(slug, skill_slug, cfg)
-        (root / "README.md").write_text(readme_text, encoding="utf-8")
+    build_plugin_manifests(out, root, slug, cfg, preserve_claude_agents=preserve_claude_agents)
+    skill_slug = ensure_skill(out, root, slug, cfg)
+    write_doctor_and_self_check(out, root, slug, skill_slug, cfg)
+    write_governance_and_cookbook(out, root, slug, skill_slug, cfg)
+    if readme:
+        out.text(root / "README.md", render_readme(slug, skill_slug, cfg), replace=replace_readme)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--repo-root", type=Path, required=True, help="Target repository checkout root")
     parser.add_argument("--slug", type=str, help="Canonical DESIGN:OS repo slug (defaults to directory name)")
-    parser.add_argument("--no-readme", action="store_true", help="Do not overwrite README.md")
+    readme = parser.add_mutually_exclusive_group()
+    readme.add_argument("--write-readme", action="store_true", help="Replace README.md even if it exists")
+    readme.add_argument("--no-readme", action="store_true", help="Leave README.md alone, even when it is missing")
+    parser.add_argument("--force", action="store_true", help="Replace existing generated files (never LICENSE, CHANGELOG.md and the other files listed above)")
+    parser.add_argument("--dry-run", action="store_true", help="Print what would be written and write nothing")
     args = parser.parse_args()
 
     root = args.repo_root.resolve()
@@ -1301,8 +1320,21 @@ def main() -> int:
     elif slug == "code2flow":
         slug = "design-os-code2flow"
 
-    scaffold_repo(root, slug, write_readme=not args.no_readme)
-    print(f"Scaffolded AI-Ready Delivery Package for {slug} at {root}")
+    if not root.is_dir():
+        print(f"scaffold-repo-delivery: {root} is not a directory", file=sys.stderr)
+        return 2
+    if slug not in REPO_CATALOG:
+        print(
+            f"scaffold-repo-delivery: no content for {slug!r}. Pass --slug with one of: {', '.join(sorted(REPO_CATALOG))}. "
+            "Other repositories start from templates/repository-readme.template.md.",
+            file=sys.stderr,
+        )
+        return 2
+
+    out = FileWriter(root, force=args.force, dry_run=args.dry_run)
+    scaffold_repo(out, slug, readme=not args.no_readme, replace_readme=args.write_readme)
+    print(f"AI-Ready Delivery Package for {slug} at {root}")
+    print(out.report())
     return 0
 
 

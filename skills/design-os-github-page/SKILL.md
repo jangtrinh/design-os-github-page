@@ -25,6 +25,10 @@ Activate this skill when the user asks to:
 
 1. **Inspect Context**: Read the target repository or workspace constraints before mutating files.
 2. **Execute Deterministically**: Run `python3 scripts/verify-repo-delivery.py . && python3 scripts/seo-aeo-geo-harness.py` or `python3 scripts/scaffold-repo-delivery.py --repo-root .` rather than guessing outputs freehand.
+   - Both scaffolders keep files that already exist and list them. Run with `--dry-run` first, then read the `kept` lines.
+   - Replace an existing `README.md` only when the user asks for it: `--write-readme`. `--force` replaces every generated file; ask first.
+   - `scaffold-repo-delivery.py` has content for the 13 `DESIGN:OS` repositories only. For any other repository, start from `templates/repository-readme.template.md`.
+   - The harness reports the five site gates as `NOT RUN` when there is no `docs/index.html` or `site/index.html`. Do not report that as a pass.
 3. **Verify Quality Gates**: Run `python3 scripts/self_check.py` and confirm zero errors before reporting completion.
 
 ## Quality Bar & Anti-Scope

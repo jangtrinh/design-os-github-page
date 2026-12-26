@@ -14,30 +14,32 @@ Examples:
     --tagline "Sub-millisecond persistent key-value store in pure Go." \
     --desc "FastKV is a zero-dependency, crash-safe embedded key-value database." \
     --bmc "alicebuilds"
+
+Files that already exist in the output directory are kept and listed.
+Pass --force to replace them, or --dry-run to print the plan without writing.
 """
 
 import argparse
 import os
-import shutil
 import sys
 from datetime import datetime
+from pathlib import Path
+
+from file_writer import FileWriter
 
 def get_templates_dir():
     # Relative to this script: ../templates
     script_dir = os.path.dirname(os.path.abspath(__file__))
     return os.path.normpath(os.path.join(script_dir, "..", "templates"))
 
-def render_file(src_path, dst_path, replacements):
+def render_file(out, src_path, dst_path, replacements):
     with open(src_path, "r", encoding="utf-8") as f:
         content = f.read()
     
     for key, val in replacements.items():
         content = content.replace(f"{{{{{key}}}}}", str(val))
     
-    os.makedirs(os.path.dirname(dst_path), exist_ok=True)
-    with open(dst_path, "w", encoding="utf-8") as f:
-        f.write(content)
-    print(f"  ✓ Created: {dst_path}")
+    out.text(Path(dst_path), content)
 
 def main():
     parser = argparse.ArgumentParser(description="Scaffold an author-grade GitHub Pages site for any repository.")
@@ -51,6 +53,8 @@ def main():
     parser.add_argument("--wordmark", help="Wordmark brand name for footer/nav (default: UPPERCASE OWNER)")
     parser.add_argument("--wordmark-url", help="Wordmark target URL (default: https://github.com/OWNER)")
     parser.add_argument("--out-dir", default="./docs", help="Target output directory (default: ./docs)")
+    parser.add_argument("--force", action="store_true", help="Replace files that already exist in the output directory")
+    parser.add_argument("--dry-run", action="store_true", help="Print what would be written and write nothing")
     parser.add_argument("--nojekyll", action="store_true", help="Add .nojekyll to disable Jekyll processing")
 
     args = parser.parse_args()
@@ -95,6 +99,7 @@ def main():
         sys.exit(1)
 
     print(f"\n🚀 Scaffolding GitHub Pages for {owner}/{repo} into {out_dir}...\n")
+    out = FileWriter(Path(out_dir), force=args.force, dry_run=args.dry_run)
 
     # Files to copy and replace
     files_to_render = [
@@ -111,38 +116,34 @@ def main():
         src = os.path.join(templates_dir, rel_src)
         dst = os.path.join(out_dir, rel_dst)
         if os.path.isfile(src):
-            render_file(src, dst, replacements)
+            render_file(out, src, dst, replacements)
         else:
             print(f"  ⚠️ Warning: Source template missing: {src}")
 
     fonts_src = os.path.join(templates_dir, "assets", "fonts")
     fonts_dst = os.path.join(out_dir, "assets", "fonts")
     if os.path.isdir(fonts_src):
-        os.makedirs(fonts_dst, exist_ok=True)
-        for name in sorted(os.listdir(fonts_src)):
-            src = os.path.join(fonts_src, name)
+        for font_name in sorted(os.listdir(fonts_src)):
+            src = os.path.join(fonts_src, font_name)
             if os.path.isfile(src):
-                shutil.copy2(src, os.path.join(fonts_dst, name))
-                print(f"  ✓ Created: {os.path.join(fonts_dst, name)}")
+                out.bytes(Path(fonts_dst, font_name), Path(src).read_bytes())
 
     for icon_name in ("favicon.ico", "favicon-32.png", "favicon-512.png", "apple-touch-icon.png"):
         icon_src = os.path.join(templates_dir, "assets", icon_name)
         icon_dst = os.path.join(out_dir, "assets", icon_name)
         if os.path.isfile(icon_src):
-            os.makedirs(os.path.dirname(icon_dst), exist_ok=True)
-            shutil.copy2(icon_src, icon_dst)
-            print(f"  ✓ Created: {icon_dst}")
+            out.bytes(Path(icon_dst), Path(icon_src).read_bytes())
 
     if args.nojekyll:
-        nojekyll_path = os.path.join(out_dir, ".nojekyll")
-        with open(nojekyll_path, "w", encoding="utf-8") as f:
-            f.write("")
-        print(f"  ✓ Created: {nojekyll_path}")
+        out.text(Path(out_dir, ".nojekyll"), "")
 
+    print(out.report())
+    if args.dry_run:
+        return
     print("\n✅ Scaffolding complete!")
     print("\nNext steps:")
     print(f"  1. Review and refine copy in: {os.path.join(out_dir, 'index.html')}")
-    print(f"  2. Add your hero screenshot or diagram: {os.path.join(out_dir, 'assets/')}")
+    print(f"  2. Add your hero screenshot, also used as the social image: {os.path.join(out_dir, 'images/cover.png')}")
     print(f"  3. Commit and push: git add {args.out_dir} && git commit -m 'docs: scaffold GitHub Pages site'")
     print(f"  4. Enable GitHub Pages: gh api -X POST repos/{owner}/{repo}/pages -f 'source[branch]=main' -f 'source[path]=/{os.path.basename(out_dir)}'")
     print(f"  5. Site URL: https://{owner}.github.io/{repo}/\n")
