@@ -27,6 +27,9 @@ python3 scripts/self_check.py
 # Run primary domain verification / workflow
 python3 scripts/verify-repo-delivery.py . && python3 scripts/seo-aeo-geo-harness.py
 
+# Verify another repository. This only reads it; add --run-self-check to run its scripts/self_check.py too
+python3 scripts/verify-repo-delivery.py /path/to/repo
+
 # Run primary CLI command
 python3 scripts/scaffold-repo-delivery.py --repo-root .
 ```

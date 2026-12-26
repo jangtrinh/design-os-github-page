@@ -141,5 +141,5 @@ I build **`{{ECOSYSTEM_NAME}}`**: {{ONE_LINE_SYSTEM_DEFINITION}}.
 - **Timezone**: {{TIMEZONE}}
 
 <p align="center">
-  <sub>Engineered with precision according to <b>Universal Knowledge Master Contract (UKMC.v1)</b> standards.</sub>
+  <sub>{{CLOSING_LINE}}</sub>
 </p>

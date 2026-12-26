@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import time
 import unittest
 
 from support import ScriptCase
@@ -21,12 +23,90 @@ class DeliveryVerifier(ScriptCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.write("docs/images/cover.png", "png")
 
-    def verify(self) -> dict:
-        proc = self.run_script(VERIFY, "--json", self.repo)
+    def verify(self, *flags: str) -> dict:
+        proc = self.run_script(VERIFY, "--json", *flags, self.repo)
         self.assertIn(proc.returncode, (0, 1), proc.stderr)
         report = json.loads(proc.stdout)[0]
         self.assertEqual(proc.returncode == 0, report["passed"])
         return report["gates"]
+
+    def self_check(self, body: str) -> None:
+        self.write("scripts/self_check.py", body)
+
+    def test_self_check_runs_only_when_asked(self) -> None:
+        self.self_check("import pathlib\npathlib.Path('ran.txt').write_text('ran')\nraise SystemExit('manifest is broken')\n")
+        gate = self.verify()["D2_SKILL_AND_DOCTOR"]
+        self.assertFalse((self.repo / "ran.txt").exists())
+        self.assertTrue(gate["passed"], gate)
+        self.assertIn("not run", " ".join(gate["notes"]))
+        self.assertIn("--run-self-check", " ".join(gate["notes"]))
+
+        gate = self.verify("--run-self-check")["D2_SKILL_AND_DOCTOR"]
+        self.assertTrue((self.repo / "ran.txt").exists())
+        self.assertFalse(gate["passed"])
+        self.assertIn("manifest is broken", " ".join(gate["issues"]))
+        self.assertEqual(gate["notes"], [])
+
+    def test_text_report_says_the_self_check_did_not_run(self) -> None:
+        proc = self.run_script(VERIFY, self.repo)
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertIn("scripts/self_check.py was not run", proc.stdout)
+        proc = self.run_script(VERIFY, "--run-self-check", self.repo)
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertNotIn("not run", proc.stdout)
+
+    def assert_stopped(self, pid: int) -> None:
+        for _ in range(50):
+            state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+            if not state or state.startswith("Z"):
+                return
+            time.sleep(0.1)
+        self.fail(f"process {pid} is still running: {state}")
+
+    def test_nothing_the_self_check_started_outlives_it(self) -> None:
+        self.self_check(
+            "import pathlib, subprocess, sys\n"
+            "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(50)'])\n"
+            "pathlib.Path('child.txt').write_text(str(child.pid))\n"
+        )
+        self.assertTrue(self.verify("--run-self-check")["D2_SKILL_AND_DOCTOR"]["passed"])
+        self.assert_stopped(int((self.repo / "child.txt").read_text()))
+
+    def test_long_output_is_cut_to_its_end(self) -> None:
+        self.self_check("print('first line')\nprint('é' * 30000)\nraise SystemExit('the reason')\n")
+        issue = " ".join(self.verify("--run-self-check")["D2_SKILL_AND_DOCTOR"]["issues"])
+        self.assertIn("(only the last 2000 characters)", issue)
+        self.assertIn("the reason", issue)
+        self.assertNotIn("first line", issue)
+        self.assertLess(len(issue), 2300)
+
+    def test_blank_in_llms_txt(self) -> None:
+        self.write("llms.txt", "# Demo\n\n> A demo tool that is long enough.\n\n- [[FILL: what goes in]]\n")
+        self.assertIn("llms.txt has 1 blank to fill in", " ".join(self.verify()["D3_TRUST_GOVERNANCE"]["issues"]))
+
+    def test_self_check_that_never_ends_is_stopped_with_everything_it_started(self) -> None:
+        self.self_check(
+            "import pathlib, subprocess, sys, time\n"
+            "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(50)'])\n"
+            "pathlib.Path('child.txt').write_text(str(child.pid))\n"
+            "print('still working', flush=True)\n"
+            "time.sleep(50)\n"
+        )
+        started = time.monotonic()
+        gate = self.verify("--run-self-check", "--self-check-timeout", "3")["D2_SKILL_AND_DOCTOR"]
+        self.assertLess(time.monotonic() - started, 30)
+        self.assertFalse(gate["passed"])
+        self.assertIn("did not finish in 3 seconds", " ".join(gate["issues"]))
+        self.assertIn("still working", " ".join(gate["issues"]))
+        self.assert_stopped(int((self.repo / "child.txt").read_text()))
+
+    def test_time_limit_must_be_a_positive_number(self) -> None:
+        for limit in ("0", "-1", "nan", "inf", "soon"):
+            with self.subTest(limit=limit):
+                proc = self.run_script(VERIFY, "--run-self-check", f"--self-check-timeout={limit}", self.repo)
+                self.assertEqual(proc.returncode, 2, proc.stdout)
+                self.assertIn("--self-check-timeout", proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
 
     def assert_red(self, gate: str, *needles: str) -> None:
         result = self.verify()[gate]

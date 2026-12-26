@@ -6,9 +6,14 @@ AI-Ready Delivery Standard:
   [D1_PLUGIN_MANIFESTS] .claude-plugin, .codex-plugin, .agents/plugins, .factory-plugin JSON manifests that
                         name the same plugin at the same version and point to files that exist
   [D2_SKILL_AND_DOCTOR] skills/<slug>/SKILL.md + commands/doctor.md + prompts/doctor.md + scripts/self_check.py
+                        (the script must exist; it runs only with --run-self-check)
   [D3_TRUST_GOVERNANCE] PRIVACY.md, SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, CHANGELOG.md, LICENSE, llms.txt, docs/cookbook.md
-  [D4_README_12_SECTIONS] 12-section editorial README with jump nav, comparison table, What loads when, It's working if, When not to use, 13-engine ecosystem; local links resolve
+  [D4_README_12_SECTIONS] 12-section editorial README with jump nav, comparison table, What loads when, It's working if, When not to use, 13-engine ecosystem; local links resolve;
+                        no {{TOKEN}} left from the README template
   [D5_IMAGE_PATHS_VALID] All local image paths in README.md exist on disk
+
+By default this only reads files. --run-self-check also runs scripts/self_check.py from each repository,
+so pass it only for a repository whose code you would run yourself.
 
 Exit codes: 0 every repository passed, 1 a gate failed, 2 a path is not a directory.
 """
@@ -16,15 +21,22 @@ Exit codes: 0 every repository passed, 1 a gate failed, 2 a path is not a direct
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import math
 import os
 import posixpath
 import re
+import signal
 import subprocess
 import sys
+import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote
+
+from cli_output import emit
+from template_blanks import readme_blanks, site_blanks
 
 ECOSYSTEM_REPOS = (
     "design-os",
@@ -155,6 +167,44 @@ def gate_d1_plugin_manifests(root: Path) -> tuple[bool, list[str]]:
     return len(issues) == 0, issues
 
 
+SELF_CHECK = "scripts/self_check.py"
+
+
+def stop_with_children(proc: subprocess.Popen) -> None:
+    if hasattr(os, "killpg"):
+        # The process leads its own group, see start_new_session below. The group may be gone already.
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(proc.pid, signal.SIGKILL)
+    elif proc.returncode is None:
+        proc.kill()
+    proc.wait()
+
+
+def self_check_issues(root: Path, limit: float) -> list[str]:
+    """Run the repository's own self-check. This executes code from `root`."""
+    # A file, not a pipe: reading a pipe waits for every process that still holds it open.
+    with tempfile.TemporaryFile() as output:
+        proc = subprocess.Popen(
+            [sys.executable, "-B", str(root / SELF_CHECK)],
+            cwd=root, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, start_new_session=True,
+        )
+        try:
+            proc.wait(timeout=limit)
+            verdict = f"exited {proc.returncode}"
+        except subprocess.TimeoutExpired:
+            verdict = f"did not finish in {limit:g} seconds and was stopped"
+        finally:
+            stop_with_children(proc)
+        if verdict == "exited 0":
+            return []
+        # A character takes at most 4 bytes, so this holds the last 2000 without loading the rest.
+        cut = output.seek(max(0, output.seek(0, os.SEEK_END) - 8000))
+        said = output.read().decode("utf-8", errors="replace").strip()
+    if cut or len(said) > 2000:
+        said = f"(only the last 2000 characters) {said[-2000:]}"
+    return [f"{SELF_CHECK} {verdict}: {said or 'it printed nothing'}"]
+
+
 def gate_d2_skill_and_doctor(root: Path) -> tuple[bool, list[str]]:
     issues: list[str] = []
     skills_dir = root / "skills"
@@ -167,21 +217,10 @@ def gate_d2_skill_and_doctor(root: Path) -> tuple[bool, list[str]]:
             if not text.startswith("---\n") or "name:" not in text or "description:" not in text:
                 issues.append(f"{sf.relative_to(root)}: missing YAML frontmatter (name/description)")
 
-    for rel in ("commands/doctor.md", "prompts/doctor.md", "scripts/self_check.py"):
+    for rel in ("commands/doctor.md", "prompts/doctor.md", SELF_CHECK):
         p = root / rel
         if not p.is_file() or p.stat().st_size == 0:
             issues.append(f"missing or empty {rel}")
-
-    self_check = root / "scripts/self_check.py"
-    if self_check.is_file():
-        proc = subprocess.run(
-            [sys.executable, "-B", str(self_check)],
-            cwd=root,
-            capture_output=True,
-            text=True,
-        )
-        if proc.returncode != 0:
-            issues.append(f"scripts/self_check.py exited {proc.returncode}: {proc.stderr.strip() or proc.stdout.strip()}")
 
     return len(issues) == 0, issues
 
@@ -202,6 +241,8 @@ def gate_d3_trust_governance(root: Path) -> tuple[bool, list[str]]:
         p = root / rel
         if not p.is_file() or p.stat().st_size < 40:
             issues.append(f"missing or stub {rel}")
+    if (root / "llms.txt").is_file():
+        issues += site_blanks("llms.txt", (root / "llms.txt").read_text(encoding="utf-8", errors="replace"))
     return len(issues) == 0, issues
 
 
@@ -305,6 +346,7 @@ def gate_d4_readme_12_sections(root: Path) -> tuple[bool, list[str]]:
     if missing_eco:
         issues.append(f"README.md missing ecosystem Pages links: {', '.join(missing_eco)}")
     issues += [f"broken local link in README.md: {link}" for link in broken_local_links(root, text)]
+    issues += readme_blanks("README.md", text)
 
     return len(issues) == 0, issues
 
@@ -331,7 +373,8 @@ def gate_d5_image_paths_valid(root: Path) -> tuple[bool, list[str]]:
     return len(issues) == 0, issues
 
 
-def verify_repo(root: Path) -> dict:
+def verify_repo(root: Path, self_check_limit: float | None = None) -> dict:
+    """Run every gate. The repository's own self-check runs only when a time limit is given."""
     root = root.resolve()
     gates = [
         ("D1_PLUGIN_MANIFESTS", gate_d1_plugin_manifests),
@@ -344,16 +387,32 @@ def verify_repo(root: Path) -> dict:
     all_passed = True
     for name, fn in gates:
         ok, issues = fn(root)
-        results[name] = {"passed": ok, "issues": issues}
+        notes: list[str] = []
+        if name == "D2_SKILL_AND_DOCTOR" and (root / SELF_CHECK).is_file():
+            if self_check_limit is None:
+                notes.append(f"{SELF_CHECK} was not run; pass --run-self-check to run this repository's code")
+            else:
+                issues += self_check_issues(root, self_check_limit)
+                ok = not issues
+        results[name] = {"passed": ok, "issues": issues, "notes": notes}
         if not ok:
             all_passed = False
     return {"repo": root.name, "path": str(root), "passed": all_passed, "gates": results}
+
+
+def seconds(text: str) -> float:
+    value = float(text)
+    if not (math.isfinite(value) and value > 0):
+        raise ValueError(text)
+    return value
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("repos", nargs="+", type=Path, help="Repository root paths to verify")
     parser.add_argument("--json", action="store_true", help="Output JSON report")
+    parser.add_argument("--run-self-check", action="store_true", help="Also run scripts/self_check.py from each repository; this executes its code")
+    parser.add_argument("--self-check-timeout", type=seconds, default=60, metavar="SECONDS", help="Stop a self-check that runs longer than this (default: 60)")
     args = parser.parse_args()
 
     for repo in args.repos:
@@ -361,18 +420,21 @@ def main() -> int:
             print(f"verify-repo-delivery: {repo} is not a directory", file=sys.stderr)
             return 2
 
-    reports = [verify_repo(r) for r in args.repos]
+    limit = args.self_check_timeout if args.run_self_check else None
+    reports = [verify_repo(r, limit) for r in args.repos]
     if args.json:
-        print(json.dumps(reports, indent=2))
+        emit(json.dumps(reports, indent=2))
     else:
         for rep in reports:
             status = "PASS" if rep["passed"] else "FAIL"
-            print(f"[{status}] {rep['repo']} ({rep['path']})")
+            emit(f"[{status}] {rep['repo']} ({rep['path']})")
             for gname, gres in rep["gates"].items():
                 gstatus = "OK" if gres["passed"] else "FAIL"
-                print(f"  - {gname}: {gstatus}")
+                emit(f"  - {gname}: {gstatus}")
                 for issue in gres["issues"]:
-                    print(f"      * {issue}")
+                    emit(f"      * {issue}")
+                for note in gres["notes"]:
+                    emit(f"      note: {note}")
     return 0 if all(r["passed"] for r in reports) else 1
 
 

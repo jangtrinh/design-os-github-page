@@ -15,6 +15,9 @@ Examples:
     --desc "FastKV is a zero-dependency, crash-safe embedded key-value database." \
     --bmc "alicebuilds"
 
+The page says nothing about the tool that you did not pass in. Every such place is a blank,
+[[FILL: ...]], and scripts/seo-aeo-geo-harness.py stays red until all of them are filled in.
+
 Files that already exist in the output directory are kept and listed.
 Pass --force to replace them, or --dry-run to print the plan without writing.
 """
@@ -24,12 +27,16 @@ import html
 import json
 import os
 import re
+import shlex
 import sys
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from cli_output import emit
 from file_writer import FileWriter
+from template_blanks import FILL_RE, count_of
+
 
 def get_templates_dir():
     # Relative to this script: ../templates
@@ -90,6 +97,45 @@ def is_web_address(url):
         return False
     return parts.scheme in ("http", "https") and bool(parts.hostname) and not re.search(r"\s", url)
 
+
+def site_address(owner, repo):
+    """(URL with a trailing slash, Jekyll baseurl). A repository named owner.github.io is served from the domain root."""
+    host = f"{owner}.github.io"
+    baseurl = "" if repo.lower() == host.lower() else f"/{repo}"
+    return f"https://{host}{baseurl}/", baseurl
+
+
+def fill_in_step(out_dir):
+    """What is left to write. The harness stays red until these are gone."""
+    pages = [Path(out_dir, rel) for rel in ("index.html", "_config.yml", "llms.txt")]
+    left = {p: len(FILL_RE.findall(p.read_text(encoding="utf-8", errors="replace"))) for p in pages if p.is_file()}
+    if not sum(left.values()):
+        return f"Review and refine copy in: {pages[0]}"
+    files = ", ".join(str(path) for path, blanks in left.items() if blanks)
+    return f"Fill in the {count_of(sum(left.values()))} marked [[FILL: ...]] in: {files}"
+
+
+def branch_folder(out_dir):
+    """`out_dir` as GitHub Pages names a branch folder, or None: it serves only / and /docs of a repository."""
+    folder, here = Path(out_dir), Path.cwd()
+    holders = (folder, *folder.parents)
+    # Before `git init` the repository is taken to be the current folder, or the one that holds out_dir.
+    guess = next((p for p in holders if p.exists() and p.samefile(here)), folder.parent)
+    repository = next((p for p in holders if (p / ".git").exists()), guess)
+    return {".": "/", "docs": "/docs"}.get(folder.relative_to(repository).as_posix())
+
+
+def enable_pages_step(owner, repo, out_dir):
+    path = branch_folder(out_dir)
+    if path:
+        return f"Enable GitHub Pages: gh api -X POST repos/{owner}/{repo}/pages -f 'source[branch]=main' -f 'source[path]={path}'"
+    return (
+        "GitHub Pages serves a branch only from / or /docs of the repository. Run this again with --out-dir docs there, "
+        f"or publish {out_dir} with a GitHub Actions workflow: "
+        "https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description="Scaffold an author-grade GitHub Pages site for any repository.")
     parser.add_argument("--owner", required=True, help="GitHub owner / username / organization (e.g. alice)")
@@ -119,8 +165,8 @@ def main():
         )
     name = one_line(args.name) or one_line(repo.replace("-", " ")).title() or repo
     category = one_line(args.category) or "Tool"
-    tagline = one_line(args.tagline) or f"{name}: deterministic tool for developers."
-    desc = one_line(args.desc) or f"{name}: a local toolchain for this repository. FREE."
+    tagline = one_line(args.tagline) or "[[FILL: one sentence on what it does]]"
+    desc = one_line(args.desc) or "[[FILL: what it does and for whom, under 160 characters]]"
     bmc_id = args.bmc.strip()
     wordmark = one_line(args.wordmark) or owner.upper()
     wordmark_url = (args.wordmark_url or "").strip() or f"https://github.com/{owner}"
@@ -132,10 +178,13 @@ def main():
     if bmc_id:
         bmc_script = f'<script data-name="BMC-Widget" data-cfasync="false" src="https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js" data-id="{html.escape(bmc_id)}" data-description="Support me on Buy me a coffee!" data-message="" data-color="#fca849" data-position="Right" data-x_margin="18" data-y_margin="18"></script>'
 
+    site_url, baseurl = site_address(owner, repo)
     now_date = datetime.now().strftime("%Y-%m-%d")
     replacements = {
         "OWNER": owner,
         "REPO": repo,
+        "SITE_URL": site_url,
+        "BASEURL": baseurl,
         "NAME": name,
         "CATEGORY": category,
         "EYEBROW": category,
@@ -156,7 +205,7 @@ def main():
         print(f"Error: Templates directory not found at {templates_dir}", file=sys.stderr)
         sys.exit(1)
 
-    print(f"\n🚀 Scaffolding GitHub Pages for {owner}/{repo} into {out_dir}...\n")
+    emit(f"\n🚀 Scaffolding GitHub Pages for {owner}/{repo} into {out_dir}...\n")
     out = FileWriter(Path(out_dir), force=args.force, dry_run=args.dry_run)
 
     # Files to copy and replace
@@ -176,7 +225,7 @@ def main():
         if os.path.isfile(src):
             render_file(out, src, dst, replacements)
         else:
-            print(f"  ⚠️ Warning: Source template missing: {src}")
+            emit(f"  ⚠️ Warning: Source template missing: {src}")
 
     fonts_src = os.path.join(templates_dir, "assets", "fonts")
     fonts_dst = os.path.join(out_dir, "assets", "fonts")
@@ -195,16 +244,16 @@ def main():
     if args.nojekyll:
         out.text(Path(out_dir, ".nojekyll"), "")
 
-    print(out.report())
+    emit(out.report())
     if args.dry_run:
         return
-    print("\n✅ Scaffolding complete!")
-    print("\nNext steps:")
-    print(f"  1. Review and refine copy in: {os.path.join(out_dir, 'index.html')}")
-    print(f"  2. Add your hero screenshot, also used as the social image: {os.path.join(out_dir, 'images/cover.png')}")
-    print(f"  3. Commit and push: git add {args.out_dir} && git commit -m 'docs: scaffold GitHub Pages site'")
-    print(f"  4. Enable GitHub Pages: gh api -X POST repos/{owner}/{repo}/pages -f 'source[branch]=main' -f 'source[path]=/{os.path.basename(out_dir)}'")
-    print(f"  5. Site URL: https://{owner}.github.io/{repo}/\n")
+    emit("\n✅ Scaffolding complete!")
+    emit("\nNext steps:")
+    emit(f"  1. {fill_in_step(out_dir)}")
+    emit(f"  2. Add your hero screenshot, also used as the social image: {os.path.join(out_dir, 'images/cover.png')}")
+    emit(f"  3. Commit and push: git add {shlex.quote(args.out_dir)} && git commit -m 'docs: scaffold GitHub Pages site'")
+    emit(f"  4. {enable_pages_step(owner, repo, out_dir)}")
+    emit(f"  5. Site URL: {site_url}\n")
 
 if __name__ == "__main__":
     main()

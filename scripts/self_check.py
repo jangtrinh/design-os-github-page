@@ -43,6 +43,13 @@ def main() -> int:
             data = json.loads(p.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
                 issues.append(f"manifest is not a JSON object: {rel}")
+                continue
+            name = data.get("name")
+            if not isinstance(name, str) or not name.strip():
+                issues.append(f"manifest has no name: {rel}")
+            plugins = data.get("plugins")
+            if rel.endswith("marketplace.json") and not (isinstance(plugins, list) and plugins):
+                issues.append(f"marketplace lists no plugins: {rel}")
         except Exception as exc:
             issues.append(f"invalid JSON in {rel}: {exc}")
 

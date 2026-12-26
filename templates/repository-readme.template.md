@@ -5,15 +5,15 @@
 {{ELEVATOR_PITCH}}
 
 <p align="center">
-  <img src="{{HERO_IMAGE_PATH}}" alt="{{REPO_TITLE}}: 2:1 Axonometric Technical Architecture" width="840">
+  <img src="{{HERO_IMAGE_PATH}}" alt="{{HERO_IMAGE_ALT}}" width="840">
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/FREE-202020?style=flat-square&labelColor=202020&color=444444" alt="FREE"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/{{PRICE}}-202020?style=flat-square&labelColor=202020&color=444444" alt="{{PRICE}}"></a>
   <img src="https://img.shields.io/badge/Claude_Code_%C2%B7_Codex_%C2%B7_Gemini_%C2%B7_Antigravity-skill-202020?style=flat-square&labelColor=202020&color=444444" alt="Compatible agents">
   <a href="commands/doctor.md"><img src="https://img.shields.io/badge/diagnostics-%2Fdoctor-202020?style=flat-square&labelColor=202020&color=444444" alt="Doctor command"></a>
   <a href="https://{{GITHUB_OWNER}}.github.io/{{REPO_SLUG}}/"><img src="https://img.shields.io/badge/live_docs-GitHub_Pages-202020?style=flat-square&labelColor=202020&color=444444" alt="Live GitHub Pages"></a>
-  <a href="https://buymeacoffee.com/{{GITHUB_OWNER}}"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=flat-square&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee"></a>
+  <a href="https://buymeacoffee.com/{{BUY_ME_A_COFFEE_ID}}"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=flat-square&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee"></a>
 </p>
 
 <p align="center">
@@ -26,13 +26,13 @@
 
 {{WHY_THIS_EXISTS_INTRO}}
 
-| Dimension | Generic AI / Manual Workflow | {{REPO_TITLE}} (`DESIGN:OS`) |
+| Dimension | Generic AI / Manual Workflow | {{REPO_TITLE}} |
 | :--- | :--- | :--- |
 | **Determinism** | {{BEFORE_ROW_1}} | {{AFTER_ROW_1}} |
 | **Context Efficiency** | {{BEFORE_ROW_2}} | {{AFTER_ROW_2}} |
 | **Verification Gate** | {{BEFORE_ROW_3}} | {{AFTER_ROW_3}} |
 | **Agent Portability** | {{BEFORE_ROW_4}} | {{AFTER_ROW_4}} |
-| **Privacy & Telemetry** | {{BEFORE_ROW_5}} | **Zero telemetry.** 100% local execution (`PRIVACY.md` audited) |
+| **Privacy** | {{BEFORE_ROW_5}} | {{AFTER_ROW_5}} |
 
 ---
 
@@ -78,7 +78,7 @@ python3 scripts/self_check.py
 {{WHAT_IT_MAKES_INTRO}}
 
 <p align="center">
-  <img src="{{HERO_IMAGE_PATH}}" alt="{{REPO_TITLE}} Output Specimen" width="840"><br>
+  <img src="{{HERO_IMAGE_PATH}}" alt="{{HERO_IMAGE_ALT}}" width="840"><br>
   <sub>Prompt: <code>"{{EXAMPLE_PROMPT_1}}"</code></sub>
 </p>
 
@@ -183,7 +183,7 @@ Once installed, the skill triggers automatically when you ask for tasks in its d
 | Command | Environment | What it does |
 | :--- | :--- | :--- |
 | `/doctor` | Claude Code / Codex | Inspects plugin manifests, skill installation, runtime prerequisites, and read-only safety |
-| `python3 scripts/self_check.py` | Terminal / CI | Deterministic offline self-check of manifests, skill contracts, and governance files |
+| `python3 scripts/self_check.py` | Terminal / CI | Checks that the manifests, the skill and the governance files are present |
 | `{{PRIMARY_CLI_COMMAND}}` | Terminal / CI | {{PRIMARY_CLI_DESCRIPTION}} |
 
 ---
@@ -192,9 +192,9 @@ Once installed, the skill triggers automatically when you ask for tasks in its d
 
 1. **Intent Routing.** Your AI agent matches your request against `skills/{{SKILL_SLUG}}/SKILL.md` frontmatter triggers.
 2. **Progressive Context Loading.** Only the entry-point `SKILL.md` loads first; specialized references load on demand.
-3. **Deterministic Execution.** The engine executes through reproducible scripts and explicit schema contracts rather than freehand guesswork.
-4. **Epistemic & Visual Verification.** Outputs are checked against `scripts/self_check.py` and domain quality gates before completion.
-5. **Zero-Telemetry Artifact Delivery.** Clean files are written directly to your workspace with zero external tracking.
+3. **Execution.** {{EXECUTION_STEP}}
+4. **Verification.** {{VERIFICATION_STEP}}
+5. **Delivery.** {{DELIVERY_STEP}}
 
 ```text
 User Prompt / CLI Invocation
@@ -208,13 +208,13 @@ User Prompt / CLI Invocation
             ▼
 ┌───────────────────────────────────────────────┐
 │ Core Engine / Scripts / Templates             │
-│ Deterministic build & schema enforcement      │
+│ The commands listed above                     │
 └───────────┬───────────────────────────────────┘
             │ verifies
             ▼
 ┌───────────────────────────────────────────────┐
 │ scripts/self_check.py + /doctor               │
-│ Zero-telemetry local verification gate        │
+│ Repository self-check and diagnostics         │
 └───────────────────────────────────────────────┘
 ```
 
@@ -224,7 +224,7 @@ The skill uses progressive disclosure so your agent's context window stays lean:
 
 | File | Loaded when |
 | :--- | :--- |
-| `skills/{{SKILL_SLUG}}/SKILL.md` | Always (about 150 lines). Routing rules, triggers, and execution workflow |
+| `skills/{{SKILL_SLUG}}/SKILL.md` | Always. Routing rules, triggers, and execution workflow |
 | `commands/doctor.md` / `prompts/doctor.md` | Only when running `/doctor` diagnostics |
 | `docs/cookbook.md` | When selecting multi-step prompt recipes or domain patterns |
 | `llms.txt` | When indexed by AI answer engines, RAG pipelines, or repo crawlers |
@@ -253,12 +253,12 @@ The skill uses progressive disclosure so your agent's context window stays lean:
 ├── prompts/
 │   └── doctor.md                   # Codex diagnostic prompt mirror
 ├── scripts/
-│   └── self_check.py               # Deterministic repository & skill self-check
+│   └── self_check.py               # Repository & skill self-check
 ├── docs/
 │   ├── index.html                  # Live GitHub Pages marketing & docs site
 │   ├── cookbook.md                 # Copy-paste prompt recipes by job
 │   └── llms.txt                    # GEO / LLM discovery index
-├── PRIVACY.md                      # Zero-telemetry & local-first privacy commitment
+├── PRIVACY.md                      # What the tool reads, stores and sends
 ├── SECURITY.md                     # Vulnerability disclosure & security policy
 ├── CONTRIBUTING.md                 # Contribution workflow & verification rules
 ├── CODE_OF_CONDUCT.md              # Contributor Covenant code of conduct
@@ -276,8 +276,8 @@ The skill uses progressive disclosure so your agent's context window stays lean:
 
 - `python3 scripts/self_check.py` exits `0` with all plugin manifests, skill files, and governance checks passing.
 - Your AI coding agent loads `skills/{{SKILL_SLUG}}/SKILL.md` automatically when given any prompt from [`docs/cookbook.md`](docs/cookbook.md).
-- Every generated artifact passes deterministic validation without manual post-editing or cloud dependencies.
-- Network traffic during execution remains zero (verified by [`PRIVACY.md`](PRIVACY.md)).
+- {{WORKING_IF_1}}
+- {{WORKING_IF_2}}
 
 ### When not to use
 
@@ -289,7 +289,7 @@ The skill uses progressive disclosure so your agent's context window stays lean:
 
 ## DESIGN:OS Ecosystem
 
-`{{REPO_SLUG}}` is one of the 13 engines in the **`DESIGN:OS`** ecosystem:
+The 13 tools of the **`DESIGN:OS`** family:
 
 | Engine | Live Docs | Repository | Layer |
 | :--- | :--- | :--- | :--- |
@@ -313,16 +313,16 @@ The skill uses progressive disclosure so your agent's context window stays lean:
 
 - **Contributing**: See [`CONTRIBUTING.md`](CONTRIBUTING.md) for PR requirements and verification gates (`python3 scripts/self_check.py`).
 - **Code of Conduct**: Governed by [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
-- **Security & Privacy**: Zero telemetry. See [`SECURITY.md`](SECURITY.md) and [`PRIVACY.md`](PRIVACY.md).
+- **Security & Privacy**: See [`SECURITY.md`](SECURITY.md) and [`PRIVACY.md`](PRIVACY.md).
 - **Changelog & LLM Index**: Track releases in [`CHANGELOG.md`](CHANGELOG.md) and machine-readable index in [`llms.txt`](llms.txt).
-- **FREE.** [License](LICENSE)
+- **{{PRICE}}.** [License](LICENSE)
 
 ---
 
 If `{{REPO_SLUG}}` saves you time, a star on GitHub helps other engineers and AI agents find it.
 
 <p align="left">
-  <a href="https://buymeacoffee.com/{{GITHUB_OWNER}}">
+  <a href="https://buymeacoffee.com/{{BUY_ME_A_COFFEE_ID}}">
     <img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee">
   </a>
 </p>

@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 from urllib.parse import SplitResult, quote, unquote, urlsplit
 
+from template_blanks import site_blanks
+
 SITE_DIRS = ("docs", "site")
 SITE_GATE_IDS = (
     "G6_SITE_CANONICAL",
@@ -231,6 +233,9 @@ def gate_json_ld(site: Site) -> GateResult:
             issues.append(f"{index} FAQPage question has no answer text: {name}")
         elif letters(name) not in visible:
             issues.append(f"{index} FAQPage question is not visible on the page: {name}")
+    for path in (site.folder / "index.html", site.folder / "_config.yml"):
+        if path.is_file():
+            issues += site_blanks(site.rel(path), read_text(path))
     return not issues, f"{len(site.page.json_ld)} JSON-LD block(s), {len(questions)} FAQ questions also visible on the page", issues
 
 
@@ -334,7 +339,7 @@ def gate_llms_txt(site: Site) -> GateResult:
         issues.append(f"{rel} must include a blockquote (> ...) summary")
     if not links_to(text, site.base):
         issues.append(f"{rel} never links the site {site.base}")
-    issues += llms_subject_issues(rel, text, site.owner, site.repo)
+    issues += llms_subject_issues(rel, text, site.owner, site.repo) + site_blanks(rel, text)
     return not issues, f"{rel} describes and links this site", issues
 
 

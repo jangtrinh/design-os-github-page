@@ -6,14 +6,14 @@
 
 ## Documentation
 
-- [Overview](https://{{OWNER}}.github.io/{{REPO}}/): Main project overview, features, and evidence.
-- [Repository](https://github.com/{{OWNER}}/{{REPO}}): GitHub repository, source code, and release tags.
+- [Overview]({{SITE_URL}}): The project page.
+- [Repository](https://github.com/{{OWNER}}/{{REPO}}): Source code on GitHub.
 
-## Core Features & Architecture
+## What it does
 
-- **Primary Interface**: CLI and programmatic API.
-- **Verification Gates**: Rigorous automated checks with reproducible evidence.
-- **Deterministic Workflows**: Predictable outputs and contract enforcement.
+- **Interface**: [[FILL: command line, library, plugin or web API, and how it is called]]
+- **Main job**: [[FILL: what goes in and what comes out]]
+- **Checks**: [[FILL: the tests that show it works, and how to run them]]
 
 ## DESIGN:OS Ecosystem
 

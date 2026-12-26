@@ -17,6 +17,15 @@ All notable changes to `design-os-github-page` are documented in this file.
 - The FAQ asks when the engine fits. The mobile nav shows that the link row scrolls. Spec copy only names what the page contains.
 - In the dark scheme the line plates read as light drawings on the page. Public copy says FREE and does not name a licence.
 
+### Fixed
+- A new site no longer states anything about your tool that you did not pass in. Those places are blanks, `[[FILL: ...]]`, and the harness fails until they are filled in. The README template works the same way with its `{{TOKEN}}` names, checked by the harness and by `scripts/verify-repo-delivery.py`.
+- `scripts/verify-repo-delivery.py` only reads the repositories you name. Pass `--run-self-check` to also run their `scripts/self_check.py`, for at most 60 seconds (`--self-check-timeout`).
+- A repository named `owner.github.io` gets addresses at the root of its domain.
+- A new site's menu and footer link only pages that the scaffolder creates, and the printed command that enables GitHub Pages uses a folder GitHub accepts.
+- `scripts/self_check.py` rejects a manifest without a name and a marketplace without plugins.
+- The scripts keep their exit code when the reader of their output stops early.
+- Both scaffolders keep files that already exist. Pass `--force` to replace them.
+
 ## [1.0.0] - 2026-10-14
 
 ### Added

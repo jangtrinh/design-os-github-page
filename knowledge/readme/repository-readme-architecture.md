@@ -101,6 +101,7 @@ A high-converting `README.md` must never point to vaporware. Every `DESIGN:OS` d
   ```bash
   python3 scripts/verify-repo-delivery.py /path/to/repo
   ```
+  This only reads the repository. Add `--run-self-check` to also run its `scripts/self_check.py`, when you trust its code.
 
 ## Failure Modes (Mandatory)
 1. **README-Only Vaporware**: Documenting `/plugin marketplace add`, `/doctor`, or `PRIVACY.md` in `README.md` without committing the actual `.claude-plugin/`, `commands/doctor.md`, and `PRIVACY.md` files to the repository.
