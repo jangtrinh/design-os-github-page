@@ -34,7 +34,7 @@ class HarnessCase(ScriptCase):
 class DocumentedCommands(HarnessCase):
     def test_bare_command_audits_the_current_repository(self) -> None:
         for url in ("https://github.com/alice/demo.git", "git@github.com:alice/demo.git", "git@github.com-work:alice/demo",
-                    "ssh://git@github.com:22/alice/demo.git", "ssh://git@ssh.github.com:443/alice/demo.git"):
+                    "ssh://git@github.com:22/alice/demo.git", "ssh://git@ssh.github.com:443/alice/demo.git", "https://GitHub.com/alice/demo"):
             with self.subTest(url=url):
                 self.git_remote(url)
                 proc = self.run_script(HARNESS, cwd=self.repo)
@@ -52,8 +52,10 @@ class DocumentedCommands(HarnessCase):
         self.assertNotIn("Traceback", proc.stderr)
 
     def test_another_host_is_not_github(self) -> None:
-        self.git_remote("https://notgithub.com/alice/demo.git")
-        self.assertEqual(self.run_script(HARNESS, cwd=self.repo).returncode, 2)
+        for url in ("https://notgithub.com/alice/demo.git", "https://github.com-mirror.example/alice/demo.git", "https://gitlab.com/mirrors/github.com/alice/demo.git"):
+            with self.subTest(url=url):
+                self.git_remote(url)
+                self.assertEqual(self.run_script(HARNESS, cwd=self.repo).returncode, 2)
 
     def test_owner_is_not_borrowed_from_a_parent_repository(self) -> None:
         self.git_remote("https://github.com/alice/demo")
@@ -166,6 +168,14 @@ class SiteGates(HarnessCase):
         self.assertIn("served from https://alice.github.io/demo/", gates[self.CANONICAL]["issues"][0])
         self.assertTrue(gates[self.SITEMAP]["passed"], gates[self.SITEMAP])
 
+    def test_encoded_address_without_a_remote(self) -> None:
+        shutil.rmtree(self.repo / ".git")
+        self.edit("docs/index.html", 'rel="canonical" href="https://alice.github.io/demo/"', 'rel="canonical" href="https://alice.github.io/caf%C3%A9%3Fb/"')
+        self.write("docs/sitemap.xml", SITEMAP.replace("https://alice.github.io/demo/", "https://alice.github.io/caf%C3%A9%3Fb/etc/hosts"))
+        gates = self.gates("--owner", "alice")
+        self.assertEqual(gates[self.CANONICAL]["issues"], [])
+        self.assertIn("docs/etc/hosts does not exist", " ".join(gates[self.SITEMAP]["issues"]))
+
     def test_custom_domain_and_mixed_case_owner(self) -> None:
         self.write("docs/CNAME", "demo.example/\n")
         for rel in ("docs/index.html", "docs/sitemap.xml", "docs/robots.txt", "docs/llms.txt"):
@@ -206,6 +216,16 @@ class SiteGates(HarnessCase):
         self.edit("docs/index.html", "<title>Demo</title>", "<title>What is Demo &amp; why?</title><template><p>What is Demo &amp; why?</p></template>")
         self.edit("docs/index.html", "<summary>What is Demo &amp; why?", "<summary>Something else")
         self.assert_red(self.JSON_LD, "What is Demo & why?")
+
+    def test_tag_names_in_the_title_do_not_hide_the_page(self) -> None:
+        self.edit("docs/index.html", "<title>Demo</title>", "<title>Using <template> in HTML</title>")
+        self.assertEqual(self.gates()[self.JSON_LD]["issues"], [])
+
+    def test_template_content_is_not_part_of_the_page(self) -> None:
+        inert = '<template><link rel="canonical" href="{{x}}"><meta name="robots" content="noindex"><script type="application/ld+json">{{x}}</script></template>'
+        self.edit("docs/index.html", "<title>", inert + "<title>")
+        gates = self.gates()
+        self.assertEqual(gates[self.CANONICAL]["issues"] + gates[self.JSON_LD]["issues"], [])
 
     def test_json_ld_type_may_carry_a_charset(self) -> None:
         self.edit("docs/index.html", 'type="application/ld+json"', 'type="application/ld+json; charset=utf-8"')
@@ -250,7 +270,7 @@ class SiteGates(HarnessCase):
         self.assert_red(self.SITEMAP, "not valid XML")
         (self.repo / "docs/sitemap.xml").unlink()
         self.assert_red(self.SITEMAP, "docs/sitemap.xml")
-        for config, passed in (("plugins:\n  - jekyll-sitemap\n", True), ('plugins: [jekyll-seo-tag, "jekyll-sitemap"]\n', True),
+        for config, passed in (("plugins:\n  - jekyll-sitemap\n", True), ("gems:\r\n  - a\r\n\r\n  - jekyll-sitemap\r\n", True), ('plugins: [jekyll-seo-tag, "jekyll-sitemap"]\n', True),
                                ("plugins:\n  - jekyll-sitemap-custom\n", False), ("# - jekyll-sitemap\n", False)):
             with self.subTest(config=config):
                 self.write("docs/_config.yml", config)

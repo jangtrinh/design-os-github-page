@@ -58,9 +58,10 @@ def github_remote(repo_dir: Path) -> Tuple[Optional[str], Optional[str]]:
         url = git("remote", "get-url", "origin") if top and Path(top).resolve() == repo_dir else ""
     except OSError:
         return None, None
-    # github.com-work is an SSH host alias; ssh.github.com:443 is GitHub's SSH over HTTPS port.
-    host = r"(?:^|[@/])(?:www\.|ssh\.)?github\.com(?:-[\w.-]+)?"
-    match = re.search(host + r"(?::\d+/|[:/])/?([^/]+)/([^/]+?)(?:\.git)?/?$", url)
+    web = r"(?:https?|git)://(?:[^@/]+@)?(?:www\.)?github\.com"
+    # github.com-work is an SSH host alias; ssh.github.com:443 is GitHub's SSH over the HTTPS port.
+    ssh = r"(?:ssh://)?(?:[^@/]+@)?(?:ssh\.)?github\.com(?:-[\w.-]+)?"
+    match = re.match(rf"(?:{web}|{ssh})(?::\d+/|[:/])/?([^/]+)/([^/]+?)(?:\.git)?/?$", url, re.IGNORECASE)
     return (match.group(1), match.group(2)) if match else (None, None)
 
 

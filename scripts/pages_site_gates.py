@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
-from urllib.parse import SplitResult, unquote, urlsplit
+from urllib.parse import SplitResult, quote, unquote, urlsplit
 
 SITE_DIRS = ("docs", "site")
 SITE_GATE_IDS = (
@@ -44,7 +44,7 @@ class Site(NamedTuple):
 
     def file_for(self, url: str) -> Path:
         """The file behind a URL under `base`. Jekyll also serves foo.md as foo.html and foo."""
-        path = served_path(url)[len(served_path(self.base)):]
+        path = served_path(url)[len(served_path(self.base)):].lstrip("/")
         target = self.folder / path
         if not path or path.endswith("/"):
             choices = [target / "index.html", target / "index.md", target / "README.md"]
@@ -78,7 +78,11 @@ class PageFacts(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: List[Tuple[str, Optional[str]]]) -> None:
         a = {k: (v or "").strip() for k, v in attrs}
-        if tag == "link" and "canonical" in a.get("rel", "").lower().split():
+        if "template" in self._hidden:
+            # A browser never applies what is inside a template; only nesting matters here.
+            if tag in HIDDEN_TAGS:
+                self._hidden.append(tag)
+        elif tag == "link" and "canonical" in a.get("rel", "").lower().split():
             self.canonicals.append(a.get("href", ""))
         elif tag == "meta":
             key = (a.get("property") or a.get("name") or "").lower()
@@ -94,8 +98,9 @@ class PageFacts(HTMLParser):
                 self.json_ld.append("")
 
     def handle_endtag(self, tag: str) -> None:
-        if self._hidden and self._hidden[-1] == tag:
-            self._hidden.pop()
+        if tag in self._hidden:
+            # Older parsers report tag names written in a title as open tags, so close those too.
+            del self._hidden[self._hidden.index(tag):]
             self._in_json_ld = False
 
     def handle_data(self, data: str) -> None:
@@ -164,7 +169,7 @@ def find_site(root: Path, owner: str, repo: Optional[str]) -> Optional[Site]:
         # Nothing names the repository, so the page's own address is the only reference left.
         own = next((served_path(c) for c in page.canonicals if is_under(c, f"https://{host}/")), "/")
         own = re.sub(r"[^/]+\.html?$", "", own)
-        base = f"https://{host}{own.rstrip('/')}/"
+        base = f"https://{host}{quote(own.rstrip('/'))}/"
     return Site(root, folder, owner, repo, base, bool(domain or repo), page)
 
 
@@ -235,7 +240,7 @@ def uses_sitemap_plugin(folder: Path) -> bool:
         return False
     settings = re.sub(r"(?m)(^|\s)#.*$", "", read_text(config))
     # Both YAML spellings: a block of "- name" lines, or [name, name].
-    plugins = re.search(r"(?m)^plugins:.*(?:\n(?:[ \t]|-|$).*)*", settings)
+    plugins = re.search(r"(?m)^(?:plugins|gems):.*(?:\n(?:[ \t]|-|$).*)*", settings)
     return plugins is not None and "jekyll-sitemap" in re.findall(r"[\w.-]+", plugins.group())
 
 
