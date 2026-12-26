@@ -183,6 +183,7 @@ Once installed, `skills/design-os-github-page/SKILL.md` activates automatically 
 | :--- | :--- | :--- |
 | `/doctor` | Claude Code / Codex | Read-only diagnostic check of installed skill paths, plugin manifests, and runtime prerequisites |
 | `python3 scripts/self_check.py` | Terminal / CI | Deterministic offline verification of manifests, skill contracts, and governance files |
+| `python3 scripts/verify-repo-delivery.py /path/to/repo` | Terminal / CI | Reads a repository and reports the five delivery gates. It runs that repository's `scripts/self_check.py` only with `--run-self-check`, for at most 60 seconds (`--self-check-timeout`) |
 | `python3 scripts/scaffold-repo-delivery.py --repo-root .` | Terminal / CI | Scaffold or backfill `.claude-plugin`, `.codex-plugin`, `skills/`, `/doctor`, governance files, and 12-section `README.md` |
 
 ---
