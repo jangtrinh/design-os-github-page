@@ -14,30 +14,81 @@ Examples:
     --tagline "Sub-millisecond persistent key-value store in pure Go." \
     --desc "FastKV is a zero-dependency, crash-safe embedded key-value database." \
     --bmc "alicebuilds"
+
+Files that already exist in the output directory are kept and listed.
+Pass --force to replace them, or --dry-run to print the plan without writing.
 """
 
 import argparse
+import html
+import json
 import os
-import shutil
+import re
 import sys
 from datetime import datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from file_writer import FileWriter
 
 def get_templates_dir():
     # Relative to this script: ../templates
     script_dir = os.path.dirname(os.path.abspath(__file__))
     return os.path.normpath(os.path.join(script_dir, "..", "templates"))
 
-def render_file(src_path, dst_path, replacements):
-    with open(src_path, "r", encoding="utf-8") as f:
-        content = f.read()
-    
-    for key, val in replacements.items():
-        content = content.replace(f"{{{{{key}}}}}", str(val))
-    
-    os.makedirs(os.path.dirname(dst_path), exist_ok=True)
-    with open(dst_path, "w", encoding="utf-8") as f:
-        f.write(content)
-    print(f"  ✓ Created: {dst_path}")
+# GitHub's own rules, so every address built from these is safe in HTML, XML and YAML.
+OWNER_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,38}")
+REPO_RE = re.compile(r"(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}")
+TOKEN_RE = re.compile(r"\{\{([A-Z_]+)\}\}")
+JSON_LD_RE = re.compile(r'(<script type="application/ld\+json">.*?</script>)', re.DOTALL)
+RAW_TOKENS = {"BMC_SCRIPT"}  # markup built below, with its id already escaped
+
+
+def in_quotes(value):
+    """The value inside a JSON or double-quoted YAML string."""
+    return json.dumps(value, ensure_ascii=False)[1:-1]
+
+
+def in_json_ld(value):
+    return in_quotes(value).replace("<", "\\u003c")
+
+
+def fill(text, replacements, escape):
+    """Replace each {{TOKEN}} once. Values are never scanned again, and Liquid's {{ site.x }} is left alone."""
+    def value(match):
+        key = match.group(1)
+        return replacements[key] if key in RAW_TOKENS else escape(replacements[key])
+
+    return TOKEN_RE.sub(value, text)
+
+
+def render(name, text, replacements):
+    if name.endswith(".html"):
+        parts = JSON_LD_RE.split(text)
+        return "".join(fill(part, replacements, in_json_ld if i % 2 else html.escape) for i, part in enumerate(parts))
+    if name.endswith(".yml"):
+        return fill(text, replacements, in_quotes)
+    if name.endswith(".xml"):
+        return fill(text, replacements, html.escape)
+    return fill(text, replacements, str)
+
+
+def render_file(out, src_path, dst_path, replacements):
+    text = Path(src_path).read_text(encoding="utf-8")
+    out.text(Path(dst_path), render(os.path.basename(src_path), text, replacements))
+
+
+def one_line(value):
+    return " ".join((value or "").split())
+
+
+def is_web_address(url):
+    try:
+        parts = urlsplit(url)
+        parts.port  # raises when the port is not a number
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and bool(parts.hostname) and not re.search(r"\s", url)
 
 def main():
     parser = argparse.ArgumentParser(description="Scaffold an author-grade GitHub Pages site for any repository.")
@@ -51,24 +102,35 @@ def main():
     parser.add_argument("--wordmark", help="Wordmark brand name for footer/nav (default: UPPERCASE OWNER)")
     parser.add_argument("--wordmark-url", help="Wordmark target URL (default: https://github.com/OWNER)")
     parser.add_argument("--out-dir", default="./docs", help="Target output directory (default: ./docs)")
+    parser.add_argument("--force", action="store_true", help="Replace files that already exist in the output directory")
+    parser.add_argument("--dry-run", action="store_true", help="Print what would be written and write nothing")
     parser.add_argument("--nojekyll", action="store_true", help="Add .nojekyll to disable Jekyll processing")
 
     args = parser.parse_args()
 
     owner = args.owner.strip()
     repo = args.repo.strip()
-    name = args.name.strip() if args.name else repo.replace("-", " ").title()
-    category = args.category.strip()
-    tagline = args.tagline.strip() if args.tagline else f"{name}: deterministic tool for developers."
-    desc = args.desc.strip() if args.desc else f"{name}: a local toolchain for this repository. FREE."
+    if not OWNER_RE.fullmatch(owner):
+        parser.error(f"--owner {owner!r} is not a GitHub account name (letters, digits, '-' and '_')")
+    if not REPO_RE.fullmatch(repo):
+        parser.error(
+            f"--repo {repo!r} is not a GitHub repository name (letters, digits, '.', '-' and '_'). "
+            "Put the display name, with spaces or accents, in --name"
+        )
+    name = one_line(args.name) or one_line(repo.replace("-", " ")).title() or repo
+    category = one_line(args.category) or "Tool"
+    tagline = one_line(args.tagline) or f"{name}: deterministic tool for developers."
+    desc = one_line(args.desc) or f"{name}: a local toolchain for this repository. FREE."
     bmc_id = args.bmc.strip()
-    wordmark = args.wordmark.strip() if args.wordmark else owner.upper()
-    wordmark_url = args.wordmark_url.strip() if args.wordmark_url else f"https://github.com/{owner}"
+    wordmark = one_line(args.wordmark) or owner.upper()
+    wordmark_url = (args.wordmark_url or "").strip() or f"https://github.com/{owner}"
+    if not is_web_address(wordmark_url):
+        parser.error(f"--wordmark-url {wordmark_url!r} is not an http(s) address")
     out_dir = os.path.abspath(args.out_dir)
 
     bmc_script = ""
     if bmc_id:
-        bmc_script = f'<script data-name="BMC-Widget" data-cfasync="false" src="https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js" data-id="{bmc_id}" data-description="Support me on Buy me a coffee!" data-message="" data-color="#fca849" data-position="Right" data-x_margin="18" data-y_margin="18"></script>'
+        bmc_script = f'<script data-name="BMC-Widget" data-cfasync="false" src="https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js" data-id="{html.escape(bmc_id)}" data-description="Support me on Buy me a coffee!" data-message="" data-color="#fca849" data-position="Right" data-x_margin="18" data-y_margin="18"></script>'
 
     now_date = datetime.now().strftime("%Y-%m-%d")
     replacements = {
@@ -95,6 +157,7 @@ def main():
         sys.exit(1)
 
     print(f"\n🚀 Scaffolding GitHub Pages for {owner}/{repo} into {out_dir}...\n")
+    out = FileWriter(Path(out_dir), force=args.force, dry_run=args.dry_run)
 
     # Files to copy and replace
     files_to_render = [
@@ -111,38 +174,34 @@ def main():
         src = os.path.join(templates_dir, rel_src)
         dst = os.path.join(out_dir, rel_dst)
         if os.path.isfile(src):
-            render_file(src, dst, replacements)
+            render_file(out, src, dst, replacements)
         else:
             print(f"  ⚠️ Warning: Source template missing: {src}")
 
     fonts_src = os.path.join(templates_dir, "assets", "fonts")
     fonts_dst = os.path.join(out_dir, "assets", "fonts")
     if os.path.isdir(fonts_src):
-        os.makedirs(fonts_dst, exist_ok=True)
-        for name in sorted(os.listdir(fonts_src)):
-            src = os.path.join(fonts_src, name)
+        for font_name in sorted(os.listdir(fonts_src)):
+            src = os.path.join(fonts_src, font_name)
             if os.path.isfile(src):
-                shutil.copy2(src, os.path.join(fonts_dst, name))
-                print(f"  ✓ Created: {os.path.join(fonts_dst, name)}")
+                out.bytes(Path(fonts_dst, font_name), Path(src).read_bytes())
 
     for icon_name in ("favicon.ico", "favicon-32.png", "favicon-512.png", "apple-touch-icon.png"):
         icon_src = os.path.join(templates_dir, "assets", icon_name)
         icon_dst = os.path.join(out_dir, "assets", icon_name)
         if os.path.isfile(icon_src):
-            os.makedirs(os.path.dirname(icon_dst), exist_ok=True)
-            shutil.copy2(icon_src, icon_dst)
-            print(f"  ✓ Created: {icon_dst}")
+            out.bytes(Path(icon_dst), Path(icon_src).read_bytes())
 
     if args.nojekyll:
-        nojekyll_path = os.path.join(out_dir, ".nojekyll")
-        with open(nojekyll_path, "w", encoding="utf-8") as f:
-            f.write("")
-        print(f"  ✓ Created: {nojekyll_path}")
+        out.text(Path(out_dir, ".nojekyll"), "")
 
+    print(out.report())
+    if args.dry_run:
+        return
     print("\n✅ Scaffolding complete!")
     print("\nNext steps:")
     print(f"  1. Review and refine copy in: {os.path.join(out_dir, 'index.html')}")
-    print(f"  2. Add your hero screenshot or diagram: {os.path.join(out_dir, 'assets/')}")
+    print(f"  2. Add your hero screenshot, also used as the social image: {os.path.join(out_dir, 'images/cover.png')}")
     print(f"  3. Commit and push: git add {args.out_dir} && git commit -m 'docs: scaffold GitHub Pages site'")
     print(f"  4. Enable GitHub Pages: gh api -X POST repos/{owner}/{repo}/pages -f 'source[branch]=main' -f 'source[path]=/{os.path.basename(out_dir)}'")
     print(f"  5. Site URL: https://{owner}.github.io/{repo}/\n")

@@ -3,21 +3,28 @@
 
 Verifies that a target repository complies with the DESIGN:OS + diagram-design
 AI-Ready Delivery Standard:
-  [D1_PLUGIN_MANIFESTS] .claude-plugin, .codex-plugin, .agents/plugins, .factory-plugin JSON manifests
+  [D1_PLUGIN_MANIFESTS] .claude-plugin, .codex-plugin, .agents/plugins, .factory-plugin JSON manifests that
+                        name the same plugin at the same version and point to files that exist
   [D2_SKILL_AND_DOCTOR] skills/<slug>/SKILL.md + commands/doctor.md + prompts/doctor.md + scripts/self_check.py
   [D3_TRUST_GOVERNANCE] PRIVACY.md, SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, CHANGELOG.md, LICENSE, llms.txt, docs/cookbook.md
-  [D4_README_12_SECTIONS] 12-section editorial README with jump nav, comparison table, What loads when, It's working if, When not to use, 13-engine ecosystem
+  [D4_README_12_SECTIONS] 12-section editorial README with jump nav, comparison table, What loads when, It's working if, When not to use, 13-engine ecosystem; local links resolve
   [D5_IMAGE_PATHS_VALID] All local image paths in README.md exist on disk
+
+Exit codes: 0 every repository passed, 1 a gate failed, 2 a path is not a directory.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import posixpath
 import re
 import subprocess
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote
 
 ECOSYSTEM_REPOS = (
     "design-os",
@@ -36,45 +43,115 @@ ECOSYSTEM_REPOS = (
 )
 
 
-def check_json_file(path: Path) -> tuple[bool, str]:
+MARKETPLACES = (
+    ".claude-plugin/marketplace.json",
+    ".agents/plugins/marketplace.json",
+    ".factory-plugin/marketplace.json",
+)
+CODEX_PLUGIN = ".codex-plugin/plugin.json"
+FACTORY_PLUGIN = ".factory-plugin/plugin.json"
+CLAUDE_PLUGIN_PLACES = (".claude-plugin/plugin.json", "bundles/claude-code/.claude-plugin/plugin.json")
+
+
+def load_manifest(root: Path, rel: str) -> tuple[dict | None, str]:
+    path = root / rel
     if not path.is_file():
-        return False, f"missing {path.name}"
+        return None, f"missing {rel}"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(data, dict):
-            return False, f"{path.name} is not a JSON object"
-        return True, "ok"
-    except Exception as exc:
-        return False, f"invalid JSON in {path.name}: {exc}"
+    except ValueError as exc:
+        return None, f"{rel}: invalid JSON: {exc}"
+    if not isinstance(data, dict):
+        return None, f"{rel}: not a JSON object"
+    return data, ""
+
+
+def blank_fields(data: dict, fields: tuple[str, ...]) -> list[str]:
+    return [f for f in fields if not (isinstance(data.get(f), str) and data[f].strip())]
+
+
+WEB = ("http://", "https://")
+
+
+def is_inside(root: Path, path: Path) -> bool:
+    try:
+        resolved = path.resolve()
+    except (OSError, ValueError, RuntimeError):  # a name no file system accepts, or a symlink to itself
+        return False
+    return resolved == root or root in resolved.parents
+
+
+def path_issue(root: Path, rel: str, field: str, value: object, wants_folder: bool) -> list[str]:
+    if not isinstance(value, str) or not value or value.startswith(WEB):
+        return []
+    path = root / value
+    if not is_inside(root, path):
+        return [f"{rel}: {field} points to {value}, which is outside the repository"]
+    if not (os.path.isdir(path) if wants_folder else os.path.isfile(path)):
+        return [f"{rel}: {field} points to {value}, which is not a {'folder' if wants_folder else 'file'} in this repository"]
+    return []
+
+
+def source_issues(root: Path, rel: str, data: dict, entry: dict) -> list[str]:
+    """Whether a marketplace entry installs from a folder that exists in this repository."""
+    source = entry.get("source")
+    metadata = data.get("metadata")
+    prefix = metadata.get("pluginRoot") if isinstance(metadata, dict) else None
+    if isinstance(source, dict):
+        if source.get("source", "local") != "local":
+            return []  # installs from another repository
+        source, prefix = source.get("path"), None
+    if not isinstance(source, str) or not source.strip():
+        return [f"{rel}: {entry.get('name') or 'a plugin'} has no source to install from"]
+    if isinstance(prefix, str) and not source.startswith(WEB):
+        source = posixpath.join(prefix, source)
+    return path_issue(root, rel, "source", source, wants_folder=True)
+
+
+def marketplace_issues(root: Path, rel: str, data: dict, plugin_names: set[str]) -> list[str]:
+    issues = [f"{rel}: missing {field}" for field in blank_fields(data, ("name",))]
+    listed = data.get("plugins")
+    entries = [p for p in listed if isinstance(p, dict)] if isinstance(listed, list) else []
+    if not entries:
+        return issues + [f"{rel}: lists no plugins"]
+    offered = {p["name"] for p in entries if not blank_fields(p, ("name",))}
+    issues += [f"{rel}: lists a plugin without a name" for p in entries if blank_fields(p, ("name",))]
+    for name in sorted(plugin_names - offered):
+        issues.append(f"{rel}: does not offer {name}, only {', '.join(sorted(offered)) or 'unnamed plugins'}")
+    for entry in entries:
+        issues += source_issues(root, rel, data, entry)
+    return issues
 
 
 def gate_d1_plugin_manifests(root: Path) -> tuple[bool, list[str]]:
     issues: list[str] = []
-    required_direct = [
-        root / ".claude-plugin/marketplace.json",
-        root / ".codex-plugin/plugin.json",
-        root / ".agents/plugins/marketplace.json",
-        root / ".factory-plugin/plugin.json",
-        root / ".factory-plugin/marketplace.json",
-    ]
-    for path in required_direct:
-        ok, msg = check_json_file(path)
-        if not ok:
-            issues.append(f"{path.relative_to(root)}: {msg}")
+    claude_plugin = next((rel for rel in CLAUDE_PLUGIN_PLACES if (root / rel).is_file()), CLAUDE_PLUGIN_PLACES[0])
+    plugins: dict[str, dict] = {}
+    for rel in (claude_plugin, CODEX_PLUGIN, FACTORY_PLUGIN):
+        data, problem = load_manifest(root, rel)
+        if data is None:
+            issues.append(problem)
+            continue
+        blank = blank_fields(data, ("name", "version", "description"))
+        issues += [f"{rel}: missing {field}" for field in blank]
+        if not blank:
+            plugins[rel] = data
 
-    claude_plugin = root / ".claude-plugin/plugin.json"
-    claude_bundle = root / "bundles/claude-code/.claude-plugin/plugin.json"
-    if claude_plugin.is_file():
-        ok, msg = check_json_file(claude_plugin)
-        if not ok:
-            issues.append(f".claude-plugin/plugin.json: {msg}")
-    elif claude_bundle.is_file():
-        ok, msg = check_json_file(claude_bundle)
-        if not ok:
-            issues.append(f"bundles/claude-code/.claude-plugin/plugin.json: {msg}")
-    else:
-        issues.append("missing .claude-plugin/plugin.json")
+    for field in ("name", "version"):
+        if len({data[field] for data in plugins.values()}) > 1:
+            found = ", ".join(f"{rel} says {data[field]}" for rel, data in plugins.items())
+            issues.append(f"plugin manifests disagree on {field}: {found}")
 
+    plugin_names = {data["name"] for data in plugins.values()}
+    for rel in MARKETPLACES:
+        data, problem = load_manifest(root, rel)
+        issues += [problem] if data is None else marketplace_issues(root, rel, data, plugin_names)
+
+    codex = plugins.get(CODEX_PLUGIN, {})
+    interface = codex.get("interface")
+    issues += path_issue(root, CODEX_PLUGIN, "skills", codex.get("skills"), wants_folder=True)
+    if isinstance(interface, dict):
+        issues += path_issue(root, CODEX_PLUGIN, "logo", interface.get("logo"), wants_folder=False)
     return len(issues) == 0, issues
 
 
@@ -128,6 +205,66 @@ def gate_d3_trust_governance(root: Path) -> tuple[bool, list[str]]:
     return len(issues) == 0, issues
 
 
+# Whichever of these starts first wins, so a fence inside a comment, or the reverse, is only text.
+EXAMPLES_RE = re.compile(
+    r"""(?msx)
+    ^[ \t>]* (?:(?:[-*+]|\d+[.)])[ \t]+)? (?P<fence>`{3,}(?=[^`\n]*$)|~{3,}) [^\n]*$
+        .*? (?:^[ \t>]*(?P=fence)[`~]*[ \t]*$|\Z)
+    | <!--.*?-->
+    | (?<!`)(?P<ticks>`+)(?!`) (?:(?!\n\s*\n).)+? (?<!`)(?P=ticks)(?!`)
+    """
+)
+# (address "title"), where the address is <in brackets> or holds balanced parentheses.
+TARGET = r"""\(\s*(<[^<>\n]*>|(?:[^\s()<]|\((?:[^\s()]|\([^\s()]*\))*\))+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)"""
+LABEL = r"\[(?:[^\[\]]|\[[^\[\]]*\])*\]"
+IMAGE_RE = re.compile("!" + LABEL + TARGET)
+LINK_RE = re.compile(LABEL + TARGET)
+HTML_TAG_RE = re.compile(r"""(?i)<(?:a|img)\s(?:=\s*"[^"]*"|=\s*'[^']*'|[^>"'])*>""")
+
+
+def prose_only(text: str) -> str:
+    """README text minus code and HTML comments, where a link or an image is only an example."""
+    return EXAMPLES_RE.sub("", text)
+
+
+class TagAddresses(HTMLParser):
+    """The href of every <a> and the src of every <img>."""
+
+    def __init__(self, prose: str) -> None:
+        super().__init__()
+        self.found: dict[str, list[str]] = {"a": [], "img": []}
+        self.feed("".join(HTML_TAG_RE.findall(prose)))
+        self.close()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        address = dict(attrs).get({"a": "href", "img": "src"}[tag])
+        if address:
+            self.found[tag].append(address.strip())
+
+
+def readme_addresses(text: str) -> tuple[list[str], list[str]]:
+    """Every link and every image address in a README."""
+    prose = prose_only(text)
+    tags = TagAddresses(prose).found
+    images = IMAGE_RE.findall(prose)
+    links = LINK_RE.findall(IMAGE_RE.sub("", prose))
+    return [a.strip("<>") for a in links] + tags["a"], [a.strip("<>") for a in images] + tags["img"]
+
+
+def local_target(root: Path, address: str) -> Path | None:
+    """The file a README address points to, or None when GitHub serves it from somewhere else."""
+    if not address or address.startswith(("#", "//")) or re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", address):
+        return None
+    path = posixpath.normpath(unquote(address.split("#")[0].split("?")[0]).lstrip("/"))
+    # GitHub shows the README at <repo>/blob/<branch>/, so ../../ is the repository and ../../issues its issue list.
+    return None if re.match(r"\.\./\.\.(?!/\.\.)(/|$)", path) else root / path
+
+
+def broken_local_links(root: Path, text: str) -> list[str]:
+    targets = {link: local_target(root, link) for link in readme_addresses(text)[0]}
+    return sorted(link for link, path in targets.items() if path is not None and not (is_inside(root, path) and os.path.exists(path)))
+
+
 def gate_d4_readme_12_sections(root: Path) -> tuple[bool, list[str]]:
     issues: list[str] = []
     readme_path = root / "README.md"
@@ -167,6 +304,7 @@ def gate_d4_readme_12_sections(root: Path) -> tuple[bool, list[str]]:
     ]
     if missing_eco:
         issues.append(f"README.md missing ecosystem Pages links: {', '.join(missing_eco)}")
+    issues += [f"broken local link in README.md: {link}" for link in broken_local_links(root, text)]
 
     return len(issues) == 0, issues
 
@@ -177,23 +315,18 @@ def gate_d5_image_paths_valid(root: Path) -> tuple[bool, list[str]]:
     if not readme_path.is_file():
         return False, ["missing README.md"]
     text = readme_path.read_text(encoding="utf-8")
-    # Strip fenced code blocks before scanning for image tags
-    stripped = re.sub(r"(?ms)^```.*?^```", "", text)
-    html_imgs = re.findall(r'<img\s+[^>]*src=["\']([^"\']+)["\']', stripped)
-    md_imgs = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", stripped)
-    all_imgs = html_imgs + md_imgs
+    all_imgs = readme_addresses(text)[1]
     if not all_imgs:
         issues.append("README.md has no images")
     local_imgs = [
         src for src in all_imgs
-        if not src.startswith(("http://", "https://", "data:"))
+        if not src.startswith(("//", "data:", *WEB))
     ]
     if not local_imgs:
         issues.append("README.md has no local hero/specimen image")
     for src in local_imgs:
-        clean = src.split("#")[0].split("?")[0]
-        target = (root / clean).resolve()
-        if not target.is_file():
+        target = local_target(root, src)
+        if target is None or not is_inside(root, target) or not os.path.isfile(target):
             issues.append(f"broken local image in README.md: {src}")
     return len(issues) == 0, issues
 
@@ -218,10 +351,15 @@ def verify_repo(root: Path) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("repos", nargs="+", type=Path, help="Repository root paths to verify")
     parser.add_argument("--json", action="store_true", help="Output JSON report")
     args = parser.parse_args()
+
+    for repo in args.repos:
+        if not repo.is_dir():
+            print(f"verify-repo-delivery: {repo} is not a directory", file=sys.stderr)
+            return 2
 
     reports = [verify_repo(r) for r in args.repos]
     if args.json:

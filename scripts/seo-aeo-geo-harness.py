@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """
 DESIGN:OS — GitHub Presence SEO / AEO / GEO Deterministic Harness
-Zero-dependency Python 3 stdlib CLI to audit, verify, and enforce 5-layer
-Search Engine (SEO), Answer Engine (AEO), and Generative Engine (GEO) standards
-across GitHub Profile, Organization, and Repository READMEs.
+Zero-dependency Python 3 stdlib CLI with ten gates for Search Engine (SEO),
+Answer Engine (AEO), and Generative Engine (GEO) standards:
+  G1-G5   the README, llms.txt, and GitHub metadata of a profile, organization, or repository
+  G6-G10  the landing page in docs/ or site/: canonical, JSON-LD, sitemap, social card, llms.txt
+          (reported as "not run" when the repository has no docs/index.html or site/index.html)
 
 Usage:
-  python3 scripts/seo-aeo-geo-harness.py --repo-dir /path/to/repo --owner jangtrinh [--check-links] [--html-report out.html]
+  python3 scripts/seo-aeo-geo-harness.py                                  # this repository, owner from its git remote
+  python3 scripts/seo-aeo-geo-harness.py --repo-dir /path/to/repo --owner jangtrinh
+  python3 scripts/seo-aeo-geo-harness.py --target DIR OWNER --target DIR OWNER [--check-links] [--html-report out.html]
+
+Exit codes: 0 every gate that ran passed, 1 a gate failed, 2 the command or the target is wrong.
 """
 
 from __future__ import annotations
@@ -20,8 +26,12 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 import html as html_lib
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
+from pages_site_gates import SITE_GATE_IDS, llms_subject_issues, site_gates
+
+
+GH_REPO_LIMIT = 1000
 
 EMOJI_RE = re.compile(
     "["
@@ -33,6 +43,28 @@ EMOJI_RE = re.compile(
 )
 
 
+class TargetError(Exception):
+    """The command points at something that cannot be audited."""
+
+
+def github_remote(repo_dir: Path) -> Tuple[Optional[str], Optional[str]]:
+    """(owner, repo) from the origin remote, only when repo_dir is the root of its own repository."""
+    def git(*args: str) -> str:
+        proc = subprocess.run(["git", "-C", str(repo_dir), *args], capture_output=True, text=True)
+        return proc.stdout.strip() if proc.returncode == 0 else ""
+
+    try:
+        top = git("rev-parse", "--show-toplevel")
+        url = git("remote", "get-url", "origin") if top and Path(top).resolve() == repo_dir else ""
+    except OSError:
+        return None, None
+    web = r"(?:https?|git)://(?:[^@/]+@)?(?:www\.)?github\.com"
+    # github.com-work is an SSH host alias; ssh.github.com:443 is GitHub's SSH over the HTTPS port.
+    ssh = r"(?:ssh://)?(?:[^@/]+@)?(?:ssh\.)?github\.com(?:-[\w.-]+)?"
+    match = re.match(rf"(?:{web}|{ssh})(?::\d+/|[:/])/?([^/]+)/([^/]+?)(?:\.git)?/?$", url, re.IGNORECASE)
+    return (match.group(1), match.group(2)) if match else (None, None)
+
+
 def find_readme(repo_dir: Path) -> Path:
     profile_readme = repo_dir / "profile" / "README.md"
     if profile_readme.exists():
@@ -40,7 +72,7 @@ def find_readme(repo_dir: Path) -> Path:
     root_readme = repo_dir / "README.md"
     if root_readme.exists():
         return root_readme
-    raise FileNotFoundError(f"No README.md or profile/README.md found in {repo_dir}")
+    raise TargetError(f"no README.md or profile/README.md in {repo_dir}")
 
 
 def gate_1_links(readme_text: str, check_remote: bool = False) -> Tuple[bool, str, List[str]]:
@@ -51,7 +83,7 @@ def gate_1_links(readme_text: str, check_remote: bool = False) -> Tuple[bool, st
         return False, "No external http(s) links found in README", []
 
     if not check_remote:
-        return True, f"Verified {len(all_urls)} unique canonical URLs in DOM", []
+        return True, f"Found {len(all_urls)} unique URLs, none requested (pass --check-links to request them)", []
 
     failures: List[str] = []
     for url in all_urls:
@@ -75,12 +107,9 @@ def gate_1_links(readme_text: str, check_remote: bool = False) -> Tuple[bool, st
 
 
 def gate_2_github_metadata(owner: str, readme_text: str) -> Tuple[bool, str, List[str]]:
-    repo_urls = set(
-        re.findall(
-            rf'https://github\.com/{re.escape(owner)}/([A-Za-z0-9_.-]+)',
-            readme_text,
-        )
-    )
+    linked = re.findall(rf'https://github\.com/{re.escape(owner)}/([A-Za-z0-9_.-]+)', readme_text, re.IGNORECASE)
+    names = (re.sub(r"\.git$", "", name.rstrip(".")) for name in linked)
+    repo_urls = {name.lower(): name for name in names if name}
     if not repo_urls:
         return True, f"No specific {owner}/* repository links to check", []
 
@@ -92,26 +121,33 @@ def gate_2_github_metadata(owner: str, readme_text: str) -> Tuple[bool, str, Lis
                 "list",
                 owner,
                 "--limit",
-                "60",
+                str(GH_REPO_LIMIT),
                 "--json",
                 "name,description,homepageUrl,repositoryTopics,visibility",
             ],
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=60,
             check=True,
         )
-        repos_data = {r["name"]: r for r in json.loads(proc.stdout)}
+        listed = json.loads(proc.stdout)
+        repos_data = {r["name"].lower(): r for r in listed}
     except Exception as e:
-        return False, f"gh CLI metadata check failed: {e}", [str(e)]
+        detail = (getattr(e, "stderr", "") or str(e)).strip()
+        return False, "GitHub metadata was not checked", [f"gh repo list {owner} failed: {detail}. Install gh and run gh auth login"]
 
     issues: List[str] = []
     checked = 0
-    for rname in sorted(repo_urls):
-        if rname not in repos_data:
-            issues.append(f"{owner}/{rname}: repository not found on GitHub (404)")
+    for key, rname in sorted(repo_urls.items()):
+        info = repos_data.get(key)
+        if info is None:
+            reason = (
+                f"not in the first {GH_REPO_LIMIT} repositories gh listed, so it was not checked"
+                if len(listed) >= GH_REPO_LIMIT
+                else "not in the owner's repository list (renamed, deleted, or not visible to this gh login)"
+            )
+            issues.append(f"{owner}/{rname}: {reason}")
             continue
-        info = repos_data[rname]
         checked += 1
         if info.get("visibility") != "PUBLIC":
             issues.append(f"{owner}/{rname}: visibility is {info.get('visibility')} (blocks public crawlers)")
@@ -126,7 +162,7 @@ def gate_2_github_metadata(owner: str, readme_text: str) -> Tuple[bool, str, Lis
     return passed, summary, issues
 
 
-def gate_3_geo_llms_txt(repo_dir: Path, readme_text: str) -> Tuple[bool, str, List[str]]:
+def gate_3_geo_llms_txt(repo_dir: Path, readme_text: str, owner: str, repo: Optional[str]) -> Tuple[bool, str, List[str]]:
     llms_path = repo_dir / "llms.txt"
     issues: List[str] = []
     if not llms_path.exists():
@@ -139,6 +175,7 @@ def gate_3_geo_llms_txt(repo_dir: Path, readme_text: str) -> Tuple[bool, str, Li
         issues.append("llms.txt must include a blockquote (> ...) entity definition")
     if "llms.txt" not in readme_text:
         issues.append("README.md does not link or badge llms.txt for crawler discovery")
+    issues += llms_subject_issues("llms.txt", content, owner, repo)
 
     passed = len(issues) == 0
     summary = f"llms.txt present ({len(content)} bytes) & linked in README" if passed else "llms.txt validation failed"
@@ -156,7 +193,7 @@ def gate_4_aeo_faq_index(readme_text: str) -> Tuple[bool, str, List[str]]:
         issues.append("Missing structured Markdown registry table inside README")
 
     passed = len(issues) == 0
-    summary = f"Verified <details> AEO block with {len(questions)} canonical Q&As + Markdown registry table"
+    summary = f"Verified <details> AEO block with {len(questions)} canonical Q&As + Markdown registry table" if passed else "AEO block is incomplete"
     return passed, summary, issues
 
 
@@ -181,19 +218,32 @@ def gate_5_semantic_alt_and_monochrome(readme_text: str) -> Tuple[bool, str, Lis
         issues.append(f"Prohibited emojis detected: {''.join(set(emojis))}")
 
     passed = len(issues) == 0
-    summary = f"Audited {len(img_tags)} <img> tags (all card alts >=25 chars, 0 emojis)"
+    verdict = "all card alts >=25 chars, 0 emojis" if passed else f"{len(issues)} problem(s)"
+    summary = f"Audited {len(img_tags)} <img> tags ({verdict})"
     return passed, summary, issues
+
+
+def gate_status(gate: Dict[str, Any]) -> str:
+    return {True: "PASS", False: "FAIL", None: "NOT RUN"}[gate["passed"]]
+
+
+def verdict_line(gates: List[Dict[str, Any]]) -> str:
+    """How many gates passed out of those that ran; gates that did not run are never counted as passed."""
+    ran = [g for g in gates if g["passed"] is not None]
+    skipped = len(gates) - len(ran)
+    line = f"{'PASS' if all(g['passed'] for g in ran) else 'FAIL'} {sum(g['passed'] for g in ran)}/{len(ran)}"
+    return f"{line}, {skipped} not run" if skipped else line
 
 
 def render_html_report(results: List[Dict[str, Any]], out_path: Path) -> None:
     rows_html = ""
     for r in results:
         for g in r["gates"]:
-            status_label = "PASS" if g["passed"] else "FAIL"
+            status_label = gate_status(g)
             detail_html = "<br/>".join(html_lib.escape(x) for x in g["issues"]) if g["issues"] else html_lib.escape(g["summary"])
             rows_html += f"""
             <tr>
-              <td><b>{r['target']}</b></td>
+              <td><b>{html_lib.escape(r['target'])}</b></td>
               <td><code>{g['id']}</code></td>
               <td><b>{status_label}</b></td>
               <td>{detail_html}</td>
@@ -231,13 +281,19 @@ def render_html_report(results: List[Dict[str, Any]], out_path: Path) -> None:
     out_path.write_text(html, encoding="utf-8")
 
 
-def audit_target(repo_dir: Path, owner: str, check_links: bool) -> Dict[str, Any]:
+def audit_target(repo_dir: Path, owner: Optional[str], check_links: bool) -> Dict[str, Any]:
+    if not repo_dir.is_dir():
+        raise TargetError(f"{repo_dir} is not a directory")
+    remote_owner, repo = github_remote(repo_dir)
+    owner = owner or remote_owner
+    if not owner:
+        raise TargetError(f"no GitHub origin remote in {repo_dir}; pass --owner NAME")
     readme_path = find_readme(repo_dir)
     text = readme_path.read_text(encoding="utf-8")
 
     g1_ok, g1_sum, g1_iss = gate_1_links(text, check_remote=check_links)
     g2_ok, g2_sum, g2_iss = gate_2_github_metadata(owner, text)
-    g3_ok, g3_sum, g3_iss = gate_3_geo_llms_txt(repo_dir, text)
+    g3_ok, g3_sum, g3_iss = gate_3_geo_llms_txt(repo_dir, text, owner, repo)
     g4_ok, g4_sum, g4_iss = gate_4_aeo_faq_index(text)
     g5_ok, g5_sum, g5_iss = gate_5_semantic_alt_and_monochrome(text)
 
@@ -248,9 +304,18 @@ def audit_target(repo_dir: Path, owner: str, check_links: bool) -> Dict[str, Any
         {"id": "G4_AEO_FAQ_INDEX", "passed": g4_ok, "summary": g4_sum, "issues": g4_iss},
         {"id": "G5_SEMANTIC_IMG_ALT", "passed": g5_ok, "summary": g5_sum, "issues": g5_iss},
     ]
-    all_passed = all(g["passed"] for g in gates)
+    site = site_gates(repo_dir, owner, repo)
+    if site is None:
+        reason = "No docs/index.html or site/index.html to open"
+        gates += [{"id": gate_id, "passed": None, "summary": reason, "issues": []} for gate_id in SITE_GATE_IDS]
+    else:
+        gates += [
+            {"id": gate_id, "passed": ok, "summary": summary if ok else f"{len(issues)} problem(s)", "issues": issues}
+            for gate_id, (ok, summary, issues) in site
+        ]
+    all_passed = all(g["passed"] is not False for g in gates)
     return {
-        "target": f"{owner} ({readme_path.relative_to(repo_dir)})",
+        "target": f"{owner}/{repo or repo_dir.name} ({readme_path.relative_to(repo_dir)})",
         "repo_dir": str(repo_dir),
         "passed": all_passed,
         "gates": gates,
@@ -266,17 +331,24 @@ def main() -> int:
         metavar=("REPO_DIR", "OWNER"),
         help="Target repo directory and GitHub owner (can be passed multiple times)",
     )
+    parser.add_argument("--repo-dir", help="Repository to audit when --target is not used (default: current directory)")
+    parser.add_argument("--owner", help="GitHub owner for --repo-dir (default: read from its origin remote)")
     parser.add_argument("--check-links", action="store_true", help="Perform live HTTP HEAD check on all URLs")
     parser.add_argument("--json", action="store_true", help="Output JSON report")
     parser.add_argument("--html-report", type=str, default="", help="Write HTML verification scorecard to path")
     args = parser.parse_args()
 
-    if not args.target:
-        parser.error("At least one --target <REPO_DIR> <OWNER> is required")
+    if args.target and (args.repo_dir or args.owner):
+        parser.error("use either --target or --repo-dir/--owner, not both")
+    targets = args.target or [(args.repo_dir or ".", args.owner)]
 
     results: List[Dict[str, Any]] = []
-    for repo_dir_str, owner in args.target:
-        results.append(audit_target(Path(repo_dir_str).resolve(), owner, args.check_links))
+    try:
+        for repo_dir_str, owner in targets:
+            results.append(audit_target(Path(repo_dir_str).resolve(), owner, args.check_links))
+    except TargetError as exc:
+        print(f"seo-aeo-geo-harness: {exc}", file=sys.stderr)
+        return 2
 
     if args.html_report:
         render_html_report(results, Path(args.html_report).resolve())
@@ -285,11 +357,9 @@ def main() -> int:
         print(json.dumps(results, indent=2))
     else:
         for r in results:
-            verdict = "PASS" if r["passed"] else "FAIL"
-            print(f"=== {r['target']} -> {verdict} ===")
+            print(f"=== {r['target']} -> {verdict_line(r['gates'])} ===")
             for g in r["gates"]:
-                st = "PASS" if g["passed"] else "FAIL"
-                print(f"  [{st}] {g['id']}: {g['summary']}")
+                print(f"  [{gate_status(g)}] {g['id']}: {g['summary']}")
                 for iss in g["issues"]:
                     print(f"         - {iss}")
 

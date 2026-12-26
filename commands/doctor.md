@@ -22,4 +22,4 @@ Run a read-only diagnostic check of the `design-os-github-page` installation and
    - Manifest integrity (`.claude-plugin`, `.codex-plugin`, `.agents/plugins`, `.factory-plugin`)
    - Canonical skill (`skills/design-os-github-page/SKILL.md`)
    - Trust & privacy governance (`PRIVACY.md`, `SECURITY.md`, `LICENSE`)
-   - Domain command readiness (`python3 scripts/scaffold-repo-delivery.py --repo-root .`)
+   - Domain command readiness (`python3 scripts/scaffold-repo-delivery.py --repo-root . --dry-run`)
