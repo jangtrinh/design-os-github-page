@@ -172,10 +172,10 @@ SELF_CHECK = "scripts/self_check.py"
 
 def stop_with_children(proc: subprocess.Popen) -> None:
     if hasattr(os, "killpg"):
-        # The process leads its own group, see start_new_session below. It may have ended a moment ago.
+        # The process leads its own group, see start_new_session below. The group may be gone already.
         with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(proc.pid, signal.SIGKILL)
-    else:
+    elif proc.returncode is None:
         proc.kill()
     proc.wait()
 
@@ -194,13 +194,13 @@ def self_check_issues(root: Path, limit: float) -> list[str]:
         except subprocess.TimeoutExpired:
             verdict = f"did not finish in {limit:g} seconds and was stopped"
         finally:
-            if proc.returncode is None:
-                stop_with_children(proc)
+            stop_with_children(proc)
         if verdict == "exited 0":
             return []
-        output.seek(0)
+        # A character takes at most 4 bytes, so this holds the last 2000 without loading the rest.
+        cut = output.seek(max(0, output.seek(0, os.SEEK_END) - 8000))
         said = output.read().decode("utf-8", errors="replace").strip()
-    if len(said) > 2000:
+    if cut or len(said) > 2000:
         said = f"(only the last 2000 characters) {said[-2000:]}"
     return [f"{SELF_CHECK} {verdict}: {said or 'it printed nothing'}"]
 

@@ -55,6 +55,31 @@ class DeliveryVerifier(ScriptCase):
         self.assertEqual(proc.returncode, 0, proc.stdout)
         self.assertNotIn("not run", proc.stdout)
 
+    def assert_stopped(self, pid: int) -> None:
+        for _ in range(50):
+            state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+            if not state or state.startswith("Z"):
+                return
+            time.sleep(0.1)
+        self.fail(f"process {pid} is still running: {state}")
+
+    def test_nothing_the_self_check_started_outlives_it(self) -> None:
+        self.self_check(
+            "import pathlib, subprocess, sys\n"
+            "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(50)'])\n"
+            "pathlib.Path('child.txt').write_text(str(child.pid))\n"
+        )
+        self.assertTrue(self.verify("--run-self-check")["D2_SKILL_AND_DOCTOR"]["passed"])
+        self.assert_stopped(int((self.repo / "child.txt").read_text()))
+
+    def test_long_output_is_cut_to_its_end(self) -> None:
+        self.self_check("print('first line')\nprint('é' * 30000)\nraise SystemExit('the reason')\n")
+        issue = " ".join(self.verify("--run-self-check")["D2_SKILL_AND_DOCTOR"]["issues"])
+        self.assertIn("(only the last 2000 characters)", issue)
+        self.assertIn("the reason", issue)
+        self.assertNotIn("first line", issue)
+        self.assertLess(len(issue), 2300)
+
     def test_self_check_that_never_ends_is_stopped_with_everything_it_started(self) -> None:
         self.self_check(
             "import pathlib, subprocess, sys, time\n"
@@ -69,13 +94,7 @@ class DeliveryVerifier(ScriptCase):
         self.assertFalse(gate["passed"])
         self.assertIn("did not finish in 3 seconds", " ".join(gate["issues"]))
         self.assertIn("still working", " ".join(gate["issues"]))
-        child = int((self.repo / "child.txt").read_text())
-        for _ in range(50):
-            state = subprocess.run(["ps", "-o", "stat=", "-p", str(child)], capture_output=True, text=True).stdout.strip()
-            if not state or state.startswith("Z"):
-                break
-            time.sleep(0.1)
-        self.assertTrue(not state or state.startswith("Z"), state)
+        self.assert_stopped(int((self.repo / "child.txt").read_text()))
 
     def test_time_limit_must_be_a_positive_number(self) -> None:
         for limit in ("0", "-1", "nan", "inf", "soon"):
