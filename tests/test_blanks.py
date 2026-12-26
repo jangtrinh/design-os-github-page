@@ -59,6 +59,12 @@ class FreshSite(ScriptCase):
         for gate in self.gates().values():
             self.assertTrue(gate["passed"] or gate["id"] == "G2_GITHUB_METADATA", gate)
 
+    def test_config_token_nobody_replaced_is_a_blank(self) -> None:
+        for each in SITE_FILES:
+            self.fill_in(each)
+        self.write("docs/_config.yml", self.text("_config.yml") + 'cover: "{{LOGO_PATH}}"\n')
+        self.assertIn("LOGO_PATH", " ".join(self.gates()["G7_SITE_JSON_LD"]["issues"]))
+
     def test_one_blank_left_is_enough_to_fail(self) -> None:
         for rel, gate in (("index.html", "G7_SITE_JSON_LD"), ("_config.yml", "G7_SITE_JSON_LD"), ("llms.txt", "G10_SITE_LLMS_TXT")):
             for each in SITE_FILES:

@@ -187,6 +187,7 @@ class AddressesAndNextSteps(ScriptCase):
                 self.assertIn("only from / or /docs", stdout)
         (self.repo / "packages").mkdir(exist_ok=True)
         self.assertIn("'source[path]=/docs'", self.scaffold(out="../docs", cwd=self.repo / "packages"))
+        self.assertIn("only from / or /docs", self.scaffold(cwd=self.repo / "packages"))
 
     def test_folder_is_judged_from_here_before_git_init(self) -> None:
         self.assertIn("only from / or /docs", self.scaffold(out="sub/docs"))
