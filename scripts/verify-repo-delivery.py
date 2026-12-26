@@ -36,7 +36,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from cli_output import emit
-from template_blanks import readme_blanks
+from template_blanks import readme_blanks, site_blanks
 
 ECOSYSTEM_REPOS = (
     "design-os",
@@ -241,6 +241,8 @@ def gate_d3_trust_governance(root: Path) -> tuple[bool, list[str]]:
         p = root / rel
         if not p.is_file() or p.stat().st_size < 40:
             issues.append(f"missing or stub {rel}")
+    if (root / "llms.txt").is_file():
+        issues += site_blanks("llms.txt", (root / "llms.txt").read_text(encoding="utf-8", errors="replace"))
     return len(issues) == 0, issues
 
 

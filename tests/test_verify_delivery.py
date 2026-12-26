@@ -80,6 +80,10 @@ class DeliveryVerifier(ScriptCase):
         self.assertNotIn("first line", issue)
         self.assertLess(len(issue), 2300)
 
+    def test_blank_in_llms_txt(self) -> None:
+        self.write("llms.txt", "# Demo\n\n> A demo tool that is long enough.\n\n- [[FILL: what goes in]]\n")
+        self.assertIn("llms.txt has 1 blank to fill in", " ".join(self.verify()["D3_TRUST_GOVERNANCE"]["issues"]))
+
     def test_self_check_that_never_ends_is_stopped_with_everything_it_started(self) -> None:
         self.self_check(
             "import pathlib, subprocess, sys, time\n"

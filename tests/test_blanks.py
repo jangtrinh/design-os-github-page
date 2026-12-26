@@ -116,6 +116,24 @@ class OtherFiles(ScriptCase):
                 self.assertRegex(" ".join(report["gates"]["D4_README_12_SECTIONS"]["issues"]), f"README.md has {left}" if "blank" in left else left)
                 self.assertRegex(" ".join(self.gate("G4_AEO_FAQ_INDEX")["issues"]), left)
 
+    def test_report_names_the_first_blank_in_the_file(self) -> None:
+        self.write("README.md", README + "{{EXAMPLE_PROMPT_1}}\n[[FILL: later]]\n")
+        self.assertRegex(self.gate("G4_AEO_FAQ_INDEX")["issues"][0], r"2 blanks .*: EXAMPLE_PROMPT_1$")
+        self.write("README.md", README + "[[FILL: sooner]]\n{{EXAMPLE_PROMPT_1}}\n")
+        self.assertRegex(self.gate("G4_AEO_FAQ_INDEX")["issues"][0], r"2 blanks .*: sooner$")
+
+    def test_site_template_tokens_nobody_replaced_are_blanks(self) -> None:
+        self.write("llms.txt", LLMS + "\n{{PROPOSITION_SENTENCE}} {{ site.title }} {{USER_NAME}}\n")
+        self.assertRegex(self.gate("G3_GEO_LLMS_TXT")["issues"][0], "1 blank to fill in, .*: PROPOSITION_SENTENCE$")
+
+    def test_blank_whose_hint_holds_brackets(self) -> None:
+        self.write("llms.txt", LLMS + "\n[[FILL: a link such as [Name](address)]]\n")
+        self.assertIn("1 blank to fill in", self.gate("G3_GEO_LLMS_TXT")["issues"][0])
+
+    def test_writing_about_the_marker_is_not_a_blank(self) -> None:
+        self.write("README.md", README + "\nBlanks look like `[[FILL: ...]]`.\n")
+        self.assertTrue(self.gate("G4_AEO_FAQ_INDEX")["passed"])
+
     def test_filled_readme_template_passes_the_delivery_gate(self) -> None:
         self.run_script("scaffold-repo-delivery.py", "--repo-root", self.repo, "--slug", "design-os-github-page")
         self.write("docs/images/cover.png", "png")

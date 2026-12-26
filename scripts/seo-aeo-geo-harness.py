@@ -194,7 +194,7 @@ def gate_4_aeo_faq_index(readme_text: str) -> Tuple[bool, str, List[str]]:
         issues.append(f"Found {len(questions)} direct Q&A definitions (minimum 2 required for AEO citation)")
     if "| :---" not in readme_text:
         issues.append("Missing structured Markdown registry table inside README")
-    issues += readme_blanks("README.md", readme_text)
+    issues += readme_blanks("README", readme_text)
 
     passed = len(issues) == 0
     summary = f"Verified <details> AEO block with {len(questions)} canonical Q&As + Markdown registry table" if passed else "AEO block is incomplete"
