@@ -27,6 +27,7 @@ import re
 import sys
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from file_writer import FileWriter
 
@@ -78,7 +79,15 @@ def render_file(out, src_path, dst_path, replacements):
 
 
 def one_line(value):
-    return " ".join(value.split())
+    return " ".join((value or "").split())
+
+
+def is_web_address(url):
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and bool(parts.netloc) and not re.search(r"\s", url)
 
 def main():
     parser = argparse.ArgumentParser(description="Scaffold an author-grade GitHub Pages site for any repository.")
@@ -101,19 +110,21 @@ def main():
     owner = args.owner.strip()
     repo = args.repo.strip()
     if not OWNER_RE.fullmatch(owner):
-        parser.error(f"--owner {owner!r} is not a GitHub account name (letters, digits and hyphens)")
+        parser.error(f"--owner {owner!r} is not a GitHub account name (letters, digits, '-' and '_')")
     if not REPO_RE.fullmatch(repo):
         parser.error(
             f"--repo {repo!r} is not a GitHub repository name (letters, digits, '.', '-' and '_'). "
             "Put the display name, with spaces or accents, in --name"
         )
-    name = one_line(args.name) if args.name else repo.replace("-", " ").title()
-    category = one_line(args.category)
-    tagline = one_line(args.tagline) if args.tagline else f"{name}: deterministic tool for developers."
-    desc = one_line(args.desc) if args.desc else f"{name}: a local toolchain for this repository. FREE."
+    name = one_line(args.name) or repo.replace("-", " ").title()
+    category = one_line(args.category) or "Tool"
+    tagline = one_line(args.tagline) or f"{name}: deterministic tool for developers."
+    desc = one_line(args.desc) or f"{name}: a local toolchain for this repository. FREE."
     bmc_id = args.bmc.strip()
-    wordmark = one_line(args.wordmark) if args.wordmark else owner.upper()
-    wordmark_url = args.wordmark_url.strip() if args.wordmark_url else f"https://github.com/{owner}"
+    wordmark = one_line(args.wordmark) or owner.upper()
+    wordmark_url = (args.wordmark_url or "").strip() or f"https://github.com/{owner}"
+    if not is_web_address(wordmark_url):
+        parser.error(f"--wordmark-url {wordmark_url!r} is not an http(s) address")
     out_dir = os.path.abspath(args.out_dir)
 
     bmc_script = ""

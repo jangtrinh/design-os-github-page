@@ -45,6 +45,43 @@ class DeliveryScaffolder(ScriptCase):
         self.scaffold()
         self.assertEqual(json.loads(self.read(".claude-plugin/plugin.json"))["version"], "0.3.0")
 
+    def test_version_comes_from_a_bundled_manifest_or_the_package(self) -> None:
+        for rel, text in (("bundles/claude-code/.claude-plugin/plugin.json", '{"version": "2.1.0"}'), ("package.json", '{"version": "0.4.1"}'),
+                          ("pyproject.toml", '[project]\nname = "x"\nversion = "0.2.0"\n[tool.y]\nversion = "9"\n')):
+            with self.subTest(rel=rel):
+                source = self.write(rel, text)
+                self.write(".codex-plugin/plugin.json", '{"version": "  "}')
+                self.scaffold()
+                self.assertIn(json.loads(self.read(".factory-plugin/plugin.json"))["version"], text)
+                source.unlink()
+                (self.repo / ".factory-plugin/plugin.json").unlink()
+                (self.repo / ".claude-plugin/plugin.json").unlink()
+
+    def test_front_matter_after_a_byte_order_mark_is_recognised(self) -> None:
+        text = "\ufeff---\nname: own\ndescription: x\n---\n"
+        self.write("skills/own/SKILL.md", text)
+        self.scaffold()
+        self.assertEqual(self.read("skills/own/SKILL.md"), text)
+
+    def test_force_does_not_write_through_a_link_inside_the_repository(self) -> None:
+        notes = self.write("notes.md", "mine\n")
+        (self.repo / "commands").mkdir()
+        (self.repo / "commands/doctor.md").symlink_to(notes)
+        self.scaffold("--force")
+        self.assertEqual(self.read("notes.md"), "mine\n")
+
+    def test_symlinks_and_folders_are_left_alone(self) -> None:
+        outside = self.tmp / "outside.md"
+        (self.repo / "PRIVACY.md").symlink_to(outside)
+        (self.repo / "docs/cookbook.md").mkdir(parents=True)
+        (self.tmp / "shared").mkdir()
+        (self.repo / "commands").symlink_to(self.tmp / "shared")
+        proc = self.scaffold("--force")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertFalse(outside.exists())
+        self.assertEqual(list((self.tmp / "shared").iterdir()), [])
+        self.assertIn("always kept: PRIVACY.md", proc.stdout)
+
     def test_force_replaces_files_but_not_the_version(self) -> None:
         self.seed()
         proc = self.scaffold("--force")

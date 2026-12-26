@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Dict, List
 
@@ -11,6 +12,7 @@ class FileWriter:
 
     An existing file that differs from the template is kept. `force` replaces it, except
     files written with `write_once`: a licence or a changelog is never the template's to replace.
+    Symlinks, folders and anything outside `root` are never written to.
     """
 
     def __init__(self, root: Path, force: bool = False, dry_run: bool = False) -> None:
@@ -22,16 +24,17 @@ class FileWriter:
         }
 
     def bytes(self, path: Path, data: bytes, replace: bool = False, write_once: bool = False, executable: bool = False) -> None:
-        if not path.exists():
+        if not os.path.lexists(path):
             outcome = "created"
+        elif not path.is_file():
+            outcome = "always kept"
         elif path.read_bytes() == data:
             outcome = "unchanged"
         elif write_once:
             outcome = "always kept"
         else:
             outcome = "overwritten" if self.force or replace else "kept"
-        self._write(path, data, outcome)
-        if executable and outcome in ("created", "overwritten") and not self.dry_run:
+        if self._write(path, data, outcome) and executable:
             path.chmod(0o755)
 
     def text(self, path: Path, text: str, **options: bool) -> None:
@@ -41,12 +44,17 @@ class FileWriter:
         """Write a file whose existing content is still inside `text`."""
         self._write(path, text.encode("utf-8"), "amended")
 
-    def _write(self, path: Path, data: bytes, outcome: str) -> None:
+    def _write(self, path: Path, data: bytes, outcome: str) -> bool:
+        """Log the outcome and write the file if the outcome asks for it. True when it was written."""
+        writes = outcome in ("created", "overwritten", "amended")
+        if writes and (path.is_symlink() or self.root.resolve() not in path.resolve().parents):
+            writes, outcome = False, "always kept"
         self.log[outcome].append(path.relative_to(self.root).as_posix())
-        if self.dry_run or outcome not in ("created", "overwritten", "amended"):
-            return
+        if not writes or self.dry_run:
+            return False
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
+        return True
 
     def report(self) -> str:
         """Every file that was written or kept, then the totals."""

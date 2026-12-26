@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -512,14 +513,20 @@ def write_json(out: FileWriter, path: Path, payload: dict) -> None:
 
 
 def current_version(root: Path) -> str:
-    """The version an existing manifest already carries, so new manifests never disagree with it."""
-    for rel in PLUGIN_MANIFESTS:
+    """The version the repository already carries, so new manifests never disagree with it."""
+    for rel in (*PLUGIN_MANIFESTS, "bundles/claude-code/.claude-plugin/plugin.json", "package.json"):
         try:
             version = json.loads((root / rel).read_text(encoding="utf-8")).get("version")
         except (OSError, ValueError, AttributeError):
             continue
-        if isinstance(version, str) and version:
+        if isinstance(version, str) and version.strip():
             return version
+    pyproject = root / "pyproject.toml"
+    if pyproject.is_file():
+        project = re.search(r"(?ms)^\[project\]\s*$(.*?)(?=^\[|\Z)", pyproject.read_text(encoding="utf-8"))
+        version = re.search(r"""(?m)^version\s*=\s*["']([^"']+)["']""", project.group(1)) if project else None
+        if version:
+            return version.group(1)
     return "1.0.0"
 
 
@@ -610,7 +617,7 @@ def ensure_skill(out: FileWriter, root: Path, slug: str, cfg: dict) -> str:
         # Ensure YAML frontmatter exists on all existing SKILL.md files
         for sf in existing:
             text = sf.read_text(encoding="utf-8")
-            if not text.startswith("---\n"):
+            if not text.lstrip("\ufeff").startswith("---\n"):
                 skill_name = sf.parent.name
                 fm = (
                     f"---\n"

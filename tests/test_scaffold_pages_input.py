@@ -108,6 +108,25 @@ class AwkwardInput(ScriptCase):
         ET.fromstring(self.out("sitemap.xml"))
 
 
+class OptionalArguments(ScriptCase):
+    def scaffold(self, *args: str):
+        return self.run_script(PAGES, "--owner", "alice", "--repo", "demo", "--out-dir", self.repo / "docs", *args)
+
+    def test_blank_values_fall_back_to_the_defaults(self) -> None:
+        self.scaffold("--name", " ", "--tagline", " ", "--desc", " ", "--wordmark", " ", "--wordmark-url", " ", "--category", " ")
+        page = (self.repo / "docs/index.html").read_text(encoding="utf-8")
+        for expected in ("<title>Demo: Demo: deterministic", 'href="https://github.com/alice">ALICE<', ">Tool · Demo<"):
+            self.assertIn(expected, page)
+
+    def test_wordmark_url_must_be_a_web_address(self) -> None:
+        for url in ("javascript:alert(1)", "https://a.example/\nx", "/home", "https:///home", "https://[broken"):
+            with self.subTest(url=url):
+                proc = self.scaffold("--wordmark-url", url)
+                self.assertEqual(proc.returncode, 2)
+                self.assertIn("--wordmark-url", proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+
+
 class NamesGitHubWouldRefuse(ScriptCase):
     def test_nothing_is_written_and_the_message_says_what_to_do(self) -> None:
         bad = [("alice", r) for r in ("my repo", "công-cụ", "../x", "", "a<b", "..", "a\nb")] + [("al ice", "demo"), ("-alice", "demo"), ("", "demo")]
