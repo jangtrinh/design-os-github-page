@@ -58,7 +58,9 @@ def github_remote(repo_dir: Path) -> Tuple[Optional[str], Optional[str]]:
         url = git("remote", "get-url", "origin") if top and Path(top).resolve() == repo_dir else ""
     except OSError:
         return None, None
-    match = re.search(r"github\.com[^:/]*[:/]([^/]+)/([^/]+?)(?:\.git)?/?$", url)
+    # github.com-work is an SSH host alias; ssh.github.com:443 is GitHub's SSH over HTTPS port.
+    host = r"(?:^|[@/])(?:www\.|ssh\.)?github\.com(?:-[\w.-]+)?"
+    match = re.search(host + r"(?::\d+/|[:/])/?([^/]+)/([^/]+?)(?:\.git)?/?$", url)
     return (match.group(1), match.group(2)) if match else (None, None)
 
 
@@ -105,7 +107,8 @@ def gate_1_links(readme_text: str, check_remote: bool = False) -> Tuple[bool, st
 
 def gate_2_github_metadata(owner: str, readme_text: str) -> Tuple[bool, str, List[str]]:
     linked = re.findall(rf'https://github\.com/{re.escape(owner)}/([A-Za-z0-9_.-]+)', readme_text, re.IGNORECASE)
-    repo_urls = {re.sub(r"\.git$", "", name.rstrip(".")) for name in linked}
+    names = (re.sub(r"\.git$", "", name.rstrip(".")) for name in linked)
+    repo_urls = {name.lower(): name for name in names if name}
     if not repo_urls:
         return True, f"No specific {owner}/* repository links to check", []
 
@@ -134,8 +137,8 @@ def gate_2_github_metadata(owner: str, readme_text: str) -> Tuple[bool, str, Lis
 
     issues: List[str] = []
     checked = 0
-    for rname in sorted(repo_urls):
-        info = repos_data.get(rname.lower())
+    for key, rname in sorted(repo_urls.items()):
+        info = repos_data.get(key)
         if info is None:
             reason = (
                 f"not in the first {GH_REPO_LIMIT} repositories gh listed, so it was not checked"

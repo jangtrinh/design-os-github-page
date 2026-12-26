@@ -33,7 +33,8 @@ class HarnessCase(ScriptCase):
 
 class DocumentedCommands(HarnessCase):
     def test_bare_command_audits_the_current_repository(self) -> None:
-        for url in ("https://github.com/alice/demo.git", "git@github.com:alice/demo.git", "git@github.com-work:alice/demo"):
+        for url in ("https://github.com/alice/demo.git", "git@github.com:alice/demo.git", "git@github.com-work:alice/demo",
+                    "ssh://git@github.com:22/alice/demo.git", "ssh://git@ssh.github.com:443/alice/demo.git"):
             with self.subTest(url=url):
                 self.git_remote(url)
                 proc = self.run_script(HARNESS, cwd=self.repo)
@@ -49,6 +50,10 @@ class DocumentedCommands(HarnessCase):
         self.assertEqual(proc.returncode, 2)
         self.assertIn("--owner", proc.stderr)
         self.assertNotIn("Traceback", proc.stderr)
+
+    def test_another_host_is_not_github(self) -> None:
+        self.git_remote("https://notgithub.com/alice/demo.git")
+        self.assertEqual(self.run_script(HARNESS, cwd=self.repo).returncode, 2)
 
     def test_owner_is_not_borrowed_from_a_parent_repository(self) -> None:
         self.git_remote("https://github.com/alice/demo")
@@ -82,6 +87,10 @@ class HonestReports(HarnessCase):
         self.edit("README.md", "[repo](https://github.com/alice/demo)",
                   "Clone https://github.com/alice/demo.git or see https://github.com/alice/demo.")
         self.assertTrue(self.gates("--owner", "alice")["G2_GITHUB_METADATA"]["passed"])
+
+    def test_placeholder_link_is_not_a_repository(self) -> None:
+        self.edit("README.md", "**What is it?**", "See https://github.com/alice/... **What is it?**")
+        self.assertEqual(self.gates("--owner", "alice")["G2_GITHUB_METADATA"]["issues"], [])
 
     def test_links_that_were_not_requested_are_not_called_verified(self) -> None:
         summary = self.gates("--owner", "alice")["G1_LINKS_NO_404"]["summary"]
@@ -144,8 +153,21 @@ class SiteGates(HarnessCase):
         self.edit("docs/index.html", "<title>", '<meta name="robots" content="noindex"><title>')
         self.assert_red(self.CANONICAL, "noindex")
 
+    def test_noindex_in_a_second_robots_tag(self) -> None:
+        for value, passed in (("noindex", False), ("follow, none", False), ("max-image-preview:none", True)):
+            with self.subTest(value=value):
+                self.write("docs/index.html", INDEX.replace("<title>", f'<meta name="robots" content="index"><meta name="robots" content="{value}"><title>'))
+                self.assertIs(self.gates()[self.CANONICAL]["passed"], passed)
+
+    def test_folder_without_a_remote_takes_the_address_from_the_page(self) -> None:
+        shutil.rmtree(self.repo / ".git")
+        self.edit("docs/index.html", 'rel="canonical" href="https://alice.github.io/demo/"', 'rel="canonical" href="https://alice.github.io/demo/index.html?v=1"')
+        gates = self.gates("--owner", "alice")
+        self.assertIn("served from https://alice.github.io/demo/", gates[self.CANONICAL]["issues"][0])
+        self.assertTrue(gates[self.SITEMAP]["passed"], gates[self.SITEMAP])
+
     def test_custom_domain_and_mixed_case_owner(self) -> None:
-        self.write("docs/CNAME", "demo.example\n")
+        self.write("docs/CNAME", "demo.example/\n")
         for rel in ("docs/index.html", "docs/sitemap.xml", "docs/robots.txt", "docs/llms.txt"):
             self.edit(rel, "https://alice.github.io/demo/", "https://demo.example/")
         self.assertEqual(self.run_script(HARNESS, cwd=self.repo).returncode, 0)
@@ -180,6 +202,15 @@ class SiteGates(HarnessCase):
         self.edit("docs/index.html", "<summary>What is Demo &amp; why?", "<summary>What is <code>Demo</code>\n &amp; <b>why</b>?")
         self.assertTrue(self.gates()[self.JSON_LD]["passed"])
 
+    def test_faq_question_only_in_the_title_or_a_template(self) -> None:
+        self.edit("docs/index.html", "<title>Demo</title>", "<title>What is Demo &amp; why?</title><template><p>What is Demo &amp; why?</p></template>")
+        self.edit("docs/index.html", "<summary>What is Demo &amp; why?", "<summary>Something else")
+        self.assert_red(self.JSON_LD, "What is Demo & why?")
+
+    def test_json_ld_type_may_carry_a_charset(self) -> None:
+        self.edit("docs/index.html", 'type="application/ld+json"', 'type="application/ld+json; charset=utf-8"')
+        self.assertTrue(self.gates()[self.JSON_LD]["passed"])
+
     def test_missing_faq_schema(self) -> None:
         self.edit("docs/index.html", '"FAQPage"', '"WebPage"')
         self.assert_red(self.JSON_LD, "FAQPage")
@@ -189,6 +220,23 @@ class SiteGates(HarnessCase):
         self.assert_red(self.SITEMAP, "https://evil.example/")
         self.write("docs/sitemap.xml", SITEMAP.replace("</urlset>", "<url><loc>https://alice.github.io/demo/gone.html</loc></url></urlset>"))
         self.assert_red(self.SITEMAP, "gone.html")
+
+    def test_addresses_outside_the_site_folder_are_red_not_a_crash(self) -> None:
+        (self.repo / "docs/README.md").unlink(missing_ok=True)
+        for path in ("/missing.html", "/etc/hosts", "../README.md", "%2e%2e/README.md", "vi/../../README.md"):
+            with self.subTest(path=path):
+                url = f"https://alice.github.io/demo/{path}"
+                self.write("docs/sitemap.xml", SITEMAP.replace("</urlset>", f"<url><loc>{url}</loc></url></urlset>"))
+                self.assert_red(self.SITEMAP, url)
+
+    def test_malformed_addresses_are_red_not_a_crash(self) -> None:
+        bad = "https://[broken/"
+        self.write("docs/sitemap.xml", SITEMAP.replace("</urlset>", f"<url><loc>{bad}</loc></url></urlset>"))
+        self.write("docs/robots.txt", f"Sitemap: {bad}\n")
+        self.edit("docs/index.html", 'rel="canonical" href="https://alice.github.io/demo/"', f'rel="canonical" href="{bad}"')
+        self.edit("docs/index.html", 'content="https://alice.github.io/demo/images/cover.png"', f'content="{bad}"')
+        for gate_id in (self.CANONICAL, self.SITEMAP, self.SOCIAL):
+            self.assert_red(gate_id, bad)
 
     def test_sitemap_may_list_subfolders_and_markdown_pages(self) -> None:
         self.write("docs/vi/index.html", INDEX)
@@ -202,8 +250,11 @@ class SiteGates(HarnessCase):
         self.assert_red(self.SITEMAP, "not valid XML")
         (self.repo / "docs/sitemap.xml").unlink()
         self.assert_red(self.SITEMAP, "docs/sitemap.xml")
-        self.write("docs/_config.yml", "plugins:\n  - jekyll-sitemap\n")
-        self.assertTrue(self.gates()[self.SITEMAP]["passed"])
+        for config, passed in (("plugins:\n  - jekyll-sitemap\n", True), ('plugins: [jekyll-seo-tag, "jekyll-sitemap"]\n', True),
+                               ("plugins:\n  - jekyll-sitemap-custom\n", False), ("# - jekyll-sitemap\n", False)):
+            with self.subTest(config=config):
+                self.write("docs/_config.yml", config)
+                self.assertIs(self.gates()[self.SITEMAP]["passed"], passed)
 
     def test_robots_txt_that_blocks_or_misdirects(self) -> None:
         self.write("docs/robots.txt", ROBOTS.replace("Allow: /", "Disallow: /"))
@@ -228,6 +279,12 @@ class SiteGates(HarnessCase):
         (self.repo / "docs/images/cover.png").unlink()
         self.assert_red(self.SOCIAL, "docs/images/cover.png")
 
+    def test_social_image_must_be_a_web_address(self) -> None:
+        for image in ("images/cover.png", "data:image/png;base64,AAAA", "https:///cover.png"):
+            with self.subTest(image=image):
+                self.write("docs/index.html", INDEX.replace("https://alice.github.io/demo/images/cover.png", image))
+                self.assert_red(self.SOCIAL, image)
+
     def test_missing_social_tag(self) -> None:
         self.edit("docs/index.html", '<meta property="og:title" content="Demo">', "")
         self.assert_red(self.SOCIAL, "og:title")
@@ -238,6 +295,13 @@ class SiteGates(HarnessCase):
         self.write("llms.txt", wrong)
         self.assert_red(self.LLMS, "https://github.com/alice/demo")
         self.assert_red("G3_GEO_LLMS_TXT", "https://github.com/alice/demo")
+
+    def test_llms_txt_about_a_repository_with_a_similar_name(self) -> None:
+        self.write("docs/llms.txt", LLMS.replace("alice.github.io/demo/", "alice.github.io/demo-old/").replace("github.com/alice/demo", "github.com/alice/demo.js"))
+        self.assert_red(self.LLMS, "https://alice.github.io/demo/")
+        self.assert_red(self.LLMS, "https://github.com/alice/demo,")
+        self.write("docs/llms.txt", "# Demo\n\n> A demo.\n\nSee https://alice.github.io/demo. Clone https://github.com/alice/demo.git.\n")
+        self.assertEqual(self.gates()[self.LLMS]["issues"], [])
 
     def test_repository_without_a_site_is_marked_not_run(self) -> None:
         shutil.rmtree(self.repo / "docs")
