@@ -93,19 +93,21 @@ class AwkwardInput(ScriptCase):
         proc = self.scaffold("--force")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         raw = re.search(r"(?m)^description: (.*)$", self.out("_config.yml")).group(1)
-        self.assertTrue(json.JSONDecoder().raw_decode(raw)[0].startswith("Demo: "))
+        self.assertTrue(json.JSONDecoder().raw_decode(raw)[0].startswith("[[FILL: "))
 
     def test_llms_txt_keeps_the_summary_on_one_line(self) -> None:
         self.assertIn(f"\n> {self.desc}\n", self.out("llms.txt"))
 
-    def test_generated_site_passes_every_gate_but_the_missing_image(self) -> None:
+    def test_generated_site_only_lacks_the_image_and_the_blanks(self) -> None:
         self.git_remote("https://github.com/alice/demo")
         self.write("README.md", "# Demo\n")
         proc = self.run_script("seo-aeo-geo-harness.py", "--json", cwd=self.repo)
         site = {g["id"]: g for g in json.loads(proc.stdout)[0]["gates"][5:]}
         red = [g for g in site.values() if not g["passed"]]
-        self.assertEqual([g["id"] for g in red], ["G9_SITE_SOCIAL_CARD"], red)
-        self.assertIn("docs/images/cover.png", red[0]["issues"][0])
+        self.assertEqual([g["id"] for g in red], ["G7_SITE_JSON_LD", "G9_SITE_SOCIAL_CARD", "G10_SITE_LLMS_TXT"], red)
+        self.assertIn("docs/images/cover.png", red[1]["issues"][0])
+        for gate in (red[0], red[2]):
+            self.assertEqual([i for i in gate["issues"] if "to fill in" not in i], [])
         ET.fromstring(self.out("sitemap.xml"))
 
 
@@ -116,7 +118,7 @@ class OptionalArguments(ScriptCase):
     def test_blank_values_fall_back_to_the_defaults(self) -> None:
         self.scaffold("--name", " ", "--tagline", " ", "--desc", " ", "--wordmark", " ", "--wordmark-url", " ", "--category", " ")
         page = (self.repo / "docs/index.html").read_text(encoding="utf-8")
-        for expected in ("<title>Demo: Demo: deterministic", 'href="https://github.com/alice">ALICE<', ">Tool · Demo<"):
+        for expected in ("<title>Demo: [[FILL: ", 'href="https://github.com/alice">ALICE<', ">Tool · Demo<"):
             self.assertIn(expected, page)
 
     def test_name_made_of_dashes_falls_back_to_the_repository(self) -> None:

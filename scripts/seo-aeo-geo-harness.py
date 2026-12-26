@@ -6,6 +6,7 @@ Answer Engine (AEO), and Generative Engine (GEO) standards:
   G1-G5   the README, llms.txt, and GitHub metadata of a profile, organization, or repository
   G6-G10  the landing page in docs/ or site/: canonical, JSON-LD, sitemap, social card, llms.txt
           (reported as "not run" when the repository has no docs/index.html or site/index.html)
+A blank left from the templates, such as [[FILL: what it costs]], fails G3, G4, G7 or G10, whichever reads the file.
 
 Usage:
   python3 scripts/seo-aeo-geo-harness.py                                  # this repository, owner from its git remote
@@ -30,6 +31,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from cli_output import emit
 from pages_site_gates import SITE_GATE_IDS, llms_subject_issues, site_gates
+from template_blanks import readme_blanks, site_blanks
 
 
 GH_REPO_LIMIT = 1000
@@ -176,7 +178,7 @@ def gate_3_geo_llms_txt(repo_dir: Path, readme_text: str, owner: str, repo: Opti
         issues.append("llms.txt must include a blockquote (> ...) entity definition")
     if "llms.txt" not in readme_text:
         issues.append("README.md does not link or badge llms.txt for crawler discovery")
-    issues += llms_subject_issues("llms.txt", content, owner, repo)
+    issues += llms_subject_issues("llms.txt", content, owner, repo) + site_blanks("llms.txt", content)
 
     passed = len(issues) == 0
     summary = f"llms.txt present ({len(content)} bytes) & linked in README" if passed else "llms.txt validation failed"
@@ -192,6 +194,7 @@ def gate_4_aeo_faq_index(readme_text: str) -> Tuple[bool, str, List[str]]:
         issues.append(f"Found {len(questions)} direct Q&A definitions (minimum 2 required for AEO citation)")
     if "| :---" not in readme_text:
         issues.append("Missing structured Markdown registry table inside README")
+    issues += readme_blanks("README.md", readme_text)
 
     passed = len(issues) == 0
     summary = f"Verified <details> AEO block with {len(questions)} canonical Q&As + Markdown registry table" if passed else "AEO block is incomplete"

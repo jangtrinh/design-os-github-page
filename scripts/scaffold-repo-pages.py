@@ -15,6 +15,9 @@ Examples:
     --desc "FastKV is a zero-dependency, crash-safe embedded key-value database." \
     --bmc "alicebuilds"
 
+The page says nothing about the tool that you did not pass in. Every such place is a blank,
+[[FILL: ...]], and scripts/seo-aeo-geo-harness.py stays red until all of them are filled in.
+
 Files that already exist in the output directory are kept and listed.
 Pass --force to replace them, or --dry-run to print the plan without writing.
 """
@@ -32,6 +35,7 @@ from urllib.parse import urlsplit
 
 from cli_output import emit
 from file_writer import FileWriter
+from template_blanks import FILL_RE, count_of
 
 
 def get_templates_dir():
@@ -101,6 +105,16 @@ def site_address(owner, repo):
     return f"https://{host}{baseurl}/", baseurl
 
 
+def fill_in_step(out_dir):
+    """What is left to write. The harness stays red until these are gone."""
+    pages = [Path(out_dir, rel) for rel in ("index.html", "_config.yml", "llms.txt")]
+    left = {p: len(FILL_RE.findall(p.read_text(encoding="utf-8", errors="replace"))) for p in pages if p.is_file()}
+    if not sum(left.values()):
+        return f"Review and refine copy in: {pages[0]}"
+    files = ", ".join(str(path) for path, blanks in left.items() if blanks)
+    return f"Fill in the {count_of(sum(left.values()))} marked [[FILL: ...]] in: {files}"
+
+
 def branch_folder(out_dir):
     """`out_dir` as GitHub Pages names a branch folder, or None: it serves only / and /docs of a repository."""
     folder = Path(out_dir)
@@ -148,8 +162,8 @@ def main():
         )
     name = one_line(args.name) or one_line(repo.replace("-", " ")).title() or repo
     category = one_line(args.category) or "Tool"
-    tagline = one_line(args.tagline) or f"{name}: deterministic tool for developers."
-    desc = one_line(args.desc) or f"{name}: a local toolchain for this repository. FREE."
+    tagline = one_line(args.tagline) or "[[FILL: one sentence on what it does]]"
+    desc = one_line(args.desc) or "[[FILL: what it does and for whom, under 160 characters]]"
     bmc_id = args.bmc.strip()
     wordmark = one_line(args.wordmark) or owner.upper()
     wordmark_url = (args.wordmark_url or "").strip() or f"https://github.com/{owner}"
@@ -232,7 +246,7 @@ def main():
         return
     emit("\n✅ Scaffolding complete!")
     emit("\nNext steps:")
-    emit(f"  1. Review and refine copy in: {os.path.join(out_dir, 'index.html')}")
+    emit(f"  1. {fill_in_step(out_dir)}")
     emit(f"  2. Add your hero screenshot, also used as the social image: {os.path.join(out_dir, 'images/cover.png')}")
     emit(f"  3. Commit and push: git add {shlex.quote(args.out_dir)} && git commit -m 'docs: scaffold GitHub Pages site'")
     emit(f"  4. {enable_pages_step(owner, repo, out_dir)}")

@@ -8,7 +8,8 @@ AI-Ready Delivery Standard:
   [D2_SKILL_AND_DOCTOR] skills/<slug>/SKILL.md + commands/doctor.md + prompts/doctor.md + scripts/self_check.py
                         (the script must exist; it runs only with --run-self-check)
   [D3_TRUST_GOVERNANCE] PRIVACY.md, SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, CHANGELOG.md, LICENSE, llms.txt, docs/cookbook.md
-  [D4_README_12_SECTIONS] 12-section editorial README with jump nav, comparison table, What loads when, It's working if, When not to use, 13-engine ecosystem; local links resolve
+  [D4_README_12_SECTIONS] 12-section editorial README with jump nav, comparison table, What loads when, It's working if, When not to use, 13-engine ecosystem; local links resolve;
+                        no {{TOKEN}} left from the README template
   [D5_IMAGE_PATHS_VALID] All local image paths in README.md exist on disk
 
 By default this only reads files. --run-self-check also runs scripts/self_check.py from each repository,
@@ -35,6 +36,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from cli_output import emit
+from template_blanks import readme_blanks
 
 ECOSYSTEM_REPOS = (
     "design-os",
@@ -342,6 +344,7 @@ def gate_d4_readme_12_sections(root: Path) -> tuple[bool, list[str]]:
     if missing_eco:
         issues.append(f"README.md missing ecosystem Pages links: {', '.join(missing_eco)}")
     issues += [f"broken local link in README.md: {link}" for link in broken_local_links(root, text)]
+    issues += readme_blanks("README.md", text)
 
     return len(issues) == 0, issues
 
