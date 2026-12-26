@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import posixpath
 import re
 import subprocess
@@ -74,7 +75,10 @@ def has_scheme(address: str) -> bool:
 
 
 def is_inside(root: Path, path: Path) -> bool:
-    resolved = path.resolve()
+    try:
+        resolved = path.resolve()
+    except (OSError, ValueError):  # a name no file system accepts
+        return False
     return resolved == root or root in resolved.parents
 
 
@@ -84,7 +88,7 @@ def path_issue(root: Path, rel: str, field: str, value: object, wants_folder: bo
     path = root / value
     if not is_inside(root, path):
         return [f"{rel}: {field} points to {value}, which is outside the repository"]
-    if not (path.is_dir() if wants_folder else path.is_file()):
+    if not (os.path.isdir(path) if wants_folder else os.path.isfile(path)):
         return [f"{rel}: {field} points to {value}, which is not a {'folder' if wants_folder else 'file'} in this repository"]
     return []
 
@@ -258,7 +262,7 @@ def local_target(root: Path, address: str) -> Path | None:
 
 def broken_local_links(root: Path, text: str) -> list[str]:
     targets = {link: local_target(root, link) for link in readme_addresses(text)[0]}
-    return sorted(link for link, path in targets.items() if path is not None and not (path.exists() and is_inside(root, path)))
+    return sorted(link for link, path in targets.items() if path is not None and not (is_inside(root, path) and os.path.exists(path)))
 
 
 def gate_d4_readme_12_sections(root: Path) -> tuple[bool, list[str]]:
@@ -322,7 +326,7 @@ def gate_d5_image_paths_valid(root: Path) -> tuple[bool, list[str]]:
         issues.append("README.md has no local hero/specimen image")
     for src in local_imgs:
         target = local_target(root, src)
-        if target is None or not target.is_file() or not is_inside(root, target):
+        if target is None or not is_inside(root, target) or not os.path.isfile(target):
             issues.append(f"broken local image in README.md: {src}")
     return len(issues) == 0, issues
 

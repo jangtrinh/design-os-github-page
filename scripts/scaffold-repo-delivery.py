@@ -523,7 +523,7 @@ def current_version(root: Path) -> str:
             return version
     pyproject = root / "pyproject.toml"
     if pyproject.is_file():
-        project = re.search(r"(?ms)^\[project\]\s*$(.*?)(?=^\[|\Z)", pyproject.read_text(encoding="utf-8"))
+        project = re.search(r"(?ms)^\[project\]\s*$(.*?)(?=^\[|\Z)", pyproject.read_text(encoding="utf-8", errors="replace"))
         version = re.search(r"""(?m)^version\s*=\s*["']([^"']+)["']""", project.group(1)) if project else None
         if version:
             return version.group(1)

@@ -90,6 +90,14 @@ class DeliveryVerifier(ScriptCase):
                 self.write(".claude-plugin/marketplace.json", json.dumps({"name": "m", **extra, "plugins": [{"name": name, "source": source}]}))
                 self.assertEqual(self.verify()["D1_PLUGIN_MANIFESTS"]["issues"], [])
 
+    def test_names_no_file_system_accepts_are_red_not_a_crash(self) -> None:
+        for value in ("a\0b", "x" * 400):
+            with self.subTest(value=value[:5]):
+                self.write(".claude-plugin/marketplace.json", json.dumps({"name": "m", "plugins": [{"name": "design-os-github-page", "source": value}]}))
+                self.add_to_readme(f"[x]({value.replace(chr(0), '%00')}) ![x]({value.replace(chr(0), '%00')})")
+                for gate in ("D1_PLUGIN_MANIFESTS", "D4_README_12_SECTIONS", "D5_IMAGE_PATHS_VALID"):
+                    self.assertFalse(self.verify()[gate]["passed"])
+
     def test_logo_without_a_file(self) -> None:
         self.edit(".codex-plugin/plugin.json", "./docs/images/cover.png", "./docs/images/gone.png")
         self.assert_red("D1_PLUGIN_MANIFESTS", "gone.png")
