@@ -1,13 +1,13 @@
 # Privacy Policy (`design-os-github-page`)
 
-`design-os-github-page` (`DESIGN:OS GitHub Pages Engine`) is a local-first, source-available engineering tool and AI agent skill in the **DESIGN:OS** ecosystem.
+`design-os-github-page` (`DESIGN:OS GitHub Pages Engine`) is a local-first engineering tool and AI agent skill in the **DESIGN:OS** ecosystem. It is FREE.
 
 ## Zero Telemetry Guarantee
 
-- **No network calls by the skill or CLI**: `design-os-github-page` does not phone home, collect analytics, or transmit source code, prompts, or generated artifacts to any external server.
+- **Scaffolders stay on your machine**: `scripts/scaffold-repo-pages.py` and `scripts/scaffold-repo-delivery.py` write files locally and make no network calls. They do not phone home, collect analytics, or send your source, prompts, or generated files to a server. `scripts/seo-aeo-geo-harness.py` can run `gh repo list`. If you pass `--check-links`, that script sends a HEAD request to each link it checks.
 - **No third-party tracking**: There are no embedded telemetry beacons, crash reporters, or usage trackers in `skills/`, `scripts/`, or plugin manifests.
-- **100% local execution**: All file reads, validations, and builds happen inside your local workspace and under your active AI coding agent's permission model.
-- **Auditable source**: Every script and prompt in this repository is plain-text Markdown, Python, or JavaScript/Swift under the [PolyForm Shield License 1.0.0](LICENSE).
+- **Local builds**: File reads and scaffolder builds happen in your workspace, under your AI coding agent's permissions.
+- **Auditable source**: Every script and prompt in this repository is plain-text Markdown, Python, or JavaScript/Swift. They run on your machine.
 
 ## Contact
 

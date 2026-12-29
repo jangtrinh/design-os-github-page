@@ -13,8 +13,8 @@ repository_url: https://github.com/jangtrinh/design-os-github-page
 wordmark: DESIGN:OS
 wordmark_url: https://jangtrinh.github.io/design-os/
 eyebrow: DESIGN:OS Toolchain          # short product family label, e.g. design:os
-logo: /images/og.png          # 1280x640 social image: clay mark plus a capture of this page
-image: /images/og.png
+logo: /images/social-preview.png          # 1280x640 social image
+image: /images/social-preview.png
 nav:                        # one entry per Markdown page under docs/, in reading order
   - { title: Cookbook, url: /cookbook.html }
 footer:
@@ -35,7 +35,7 @@ defaults:
     values:
       layout: default
       image:
-        path: /images/og.png
+        path: /images/social-preview.png
         width: 1280
         height: 640
         alt: design:os by Jang
